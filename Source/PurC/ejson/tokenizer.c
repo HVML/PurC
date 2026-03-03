@@ -1267,32 +1267,21 @@ END_STATE()
 
 BEGIN_STATE(EJSON_TKZ_STATE_UNQUOTED)
     if (is_ascii_digit(character) || character == '-') {
-        bool is_number = true;
-        if (character == '-') {
-            struct tkz_uc *next_uc = tkz_reader_next_char(parser->tkz_reader);
-            if (!next_uc || !is_ascii_digit(next_uc->character)) {
-                is_number = false;
-            }
-            if (next_uc)
-                tkz_reader_reconsume_last_char(parser->tkz_reader);
-        }
-        if (is_number) {
-            if (top) {
-                if (top->type == ETT_MULTI_UNQUOTED_S) {
-                    tkz_stack_push(ETT_VALUE);
-                    RECONSUME_IN(EJSON_TKZ_STATE_RAW_STRING);
-                }
-                else if (top->type == ETT_MULTI_QUOTED_S) {
-                    tkz_stack_push(ETT_VALUE);
-                    RECONSUME_IN(EJSON_TKZ_STATE_VALUE_DOUBLE_QUOTED);
-                }
-            }
-            else {
+        if (top) {
+            if (top->type == ETT_MULTI_UNQUOTED_S) {
                 tkz_stack_push(ETT_VALUE);
+                RECONSUME_IN(EJSON_TKZ_STATE_RAW_STRING);
             }
-            RESET_TEMP_BUFFER();
-            RECONSUME_IN(EJSON_TKZ_STATE_VALUE_NUMBER);
+            else if (top->type == ETT_MULTI_QUOTED_S) {
+                tkz_stack_push(ETT_VALUE);
+                RECONSUME_IN(EJSON_TKZ_STATE_VALUE_DOUBLE_QUOTED);
+            }
         }
+        else {
+            tkz_stack_push(ETT_VALUE);
+        }
+        RESET_TEMP_BUFFER();
+        RECONSUME_IN(EJSON_TKZ_STATE_VALUE_NUMBER);
     }
     if (character == 'I') {
         if (!top) {
