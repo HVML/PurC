@@ -1270,7 +1270,6 @@ BEGIN_STATE(EJSON_TKZ_STATE_UNQUOTED)
         bool is_number = true;
         if (character == '-') {
             struct tkz_uc *next_uc = tkz_reader_next_char(parser->tkz_reader);
-            /* 如果下一个字符不存在或者不是数字，则认为是字符串 */
             if (!next_uc || !is_ascii_digit(next_uc->character)) {
                 is_number = false;
             }
