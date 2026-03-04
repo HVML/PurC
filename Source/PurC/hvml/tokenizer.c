@@ -2140,13 +2140,12 @@ BEGIN_STATE(TKZ_STATE_ATTRIBUTE_VALUE_DOUBLE_QUOTED)
         STOP_RECORD_UCS();
         /* end with '"' + other char */
         tkz_ucs_delete_tail(parser->temp_ucs, 2);
-        if (tkz_ucs_size(parser->temp_ucs) == 1 &&
-            tkz_ucs_find(parser->temp_ucs, '-') == 0) {
-            node = pcvcm_node_new_string("-");
-            node->position = 0;  
-        }
-        else {
-            node = parse_ejson_ex(parser, parser->temp_ucs, true);
+        node = parse_ejson_ex(parser, parser->temp_ucs, true);
+        if (!node) {
+            node = TEMP_BUFFER_TO_VCM_NODE();
+            if (node) {
+                node->position = 0;
+            }
         }
         RESET_TEMP_UCS();
     }
