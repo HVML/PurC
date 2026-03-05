@@ -2429,6 +2429,10 @@ BEGIN_STATE(TKZ_STATE_CONTENT_JSONEE)
         parser->token = pchvml_token_new_vcm(node);
         RETURN_AND_SWITCH_TO(TKZ_STATE_DATA);
     }
+    else{
+        tkz_reader_reconsume_last_char(parser->reader);
+        RECONSUME_IN(TKZ_STATE_CONTENT_TEXT);
+    }
     RETURN_AND_STOP_PARSE();
 END_STATE()
 
