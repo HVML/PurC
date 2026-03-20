@@ -771,7 +771,14 @@ int pcrdr_parse_packet(char *packet, size_t sz_packet, pcrdr_msg **msg_out)
     }
     else {  /* for other text types */
         // FIXME: check __data_len ???
-        assert(data != NULL /* && msg->__data_len > 0 */);
+        if (data == NULL) {
+            if (msg->__data_len == 0) {
+                data = "";
+            }
+            else {
+                goto failed;
+            }
+        }
         msg->data = purc_variant_make_string_ex(data, msg->__data_len, true);
 
         if (msg->data == NULL) {
@@ -1418,4 +1425,3 @@ void pcrdr_release_renderer_capabilities(
 
     free(rdr_caps);
 }
-

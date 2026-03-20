@@ -1448,6 +1448,14 @@ pcintr_rdr_set_property(struct pcinst *inst,
         goto out;
     }
 
+    if (!data) {
+        data_type = PCRDR_MSG_DATA_TYPE_VOID;
+        data = PURC_VARIANT_INVALID;
+    }
+    else if (!purc_variant_is_string(data)) {
+        data_type = PCRDR_MSG_DATA_TYPE_JSON;
+    }
+
     pcrdr_msg *response_msg;
     if (css_selector[0] == '#' && purc_is_valid_css_identifier(css_selector + 1)) {
         response_msg = pcintr_rdr_send_dom_req(inst, co,
@@ -1795,4 +1803,3 @@ pcintr_rdr_send_rdr_request(struct pcinst *inst, pcintr_coroutine_t co,
 out:
     return result;
 }
-
