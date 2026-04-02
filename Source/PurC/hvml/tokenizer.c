@@ -762,8 +762,10 @@ out:
 bool
 is_quoted_attr_finished(struct pcejson *ejson, uint32_t character)
 {
-    UNUSED_PARAM(ejson);
-    if (character == '/' || character == '>' || is_whitespace(character)) {
+    if (character == '/') {
+        return pcejson_lookahead_is(ejson, '>');
+    }
+    if (character == '>' || is_whitespace(character)) {
         return true;
     }
     return false;
@@ -772,8 +774,10 @@ is_quoted_attr_finished(struct pcejson *ejson, uint32_t character)
 bool
 is_unquoted_attr_finished(struct pcejson *ejson, uint32_t character)
 {
-    UNUSED_PARAM(ejson);
-    if (character == '/' || character == '>') {
+    if (character == '/') {
+        return pcejson_lookahead_is(ejson, '>');
+    }
+    if (character == '>') {
         return true;
     }
     return false;
@@ -2427,5 +2431,3 @@ BEGIN_STATE(TKZ_STATE_CONTENT_JSONEE)
 END_STATE()
 
 PCHVML_NEXT_TOKEN_END
-
-

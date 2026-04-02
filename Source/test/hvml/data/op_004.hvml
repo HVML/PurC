@@ -1,0 +1,1 @@
+<inherit on ($?.targetValue/100)>

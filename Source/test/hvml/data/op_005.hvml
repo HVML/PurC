@@ -1,0 +1,1 @@
+<update on="idx" at=".dash" with ($?.targetValue%100) />
