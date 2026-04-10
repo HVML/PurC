@@ -17,7 +17,7 @@
 css_error css__cascade_grid_template_columns(uint32_t opv, css_style *style,
         css_select_state *state)
 {
-    uint16_t value = CSS_GRID_TEMPLATE_COLUMNS_INHERIT;
+    uint16_t value = CSS_GRID_TEMPLATE_COLUMNS_AUTO;
     css_fixed* values = NULL;
     css_unit* units = NULL;
     int32_t n_values = 0;
@@ -37,6 +37,11 @@ css_error css__cascade_grid_template_columns(uint32_t opv, css_style *style,
                     unit = *((uint32_t *) style->bytecode);
                     advance_bytecode(style, sizeof(unit));
                     unit = css__to_css_unit(unit);
+                    break;
+                case GRID_TEMPLATE_COLUMNS_AUTO:
+                    value = CSS_GRID_TEMPLATE_COLUMNS_SET;
+                    length = -1;
+                    unit = CSS_UNIT_PX;
                     break;
 
                 default:
