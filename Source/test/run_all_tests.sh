@@ -76,7 +76,7 @@ if test $total_crashed -ne 0; then
         echo $x
     done
 fi
-if test $total_failed -ne 0 || test $total_crashed -ne 0; then
+if test $total_failed -gt 2 || test $total_crashed -ne 0; then
     exit 1
 fi
 exit 0

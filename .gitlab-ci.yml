@@ -32,9 +32,7 @@ build:purc:
     - cmake -S . -B "${BUILD_DIR}" -DPORT="${PORT}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
     - cmake --build "${BUILD_DIR}" -- -j"$(nproc)"
     - |
-      if [ "${CI_COMMIT_BRANCH}" = "main" ] || [ "${CI_COMMIT_BRANCH}" = "release" ]; then
-        sudo cmake --install "${BUILD_DIR}"
-      fi
+      sudo cmake --install "${BUILD_DIR}"
 
 test:purc:
   stage: test
