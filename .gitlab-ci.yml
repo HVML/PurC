@@ -1,0 +1,60 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - when: never
+
+default:
+  tags:
+    - hybridrun-shell
+  interruptible: true
+  before_script:
+    - cmake --version
+    - ctest --version
+
+stages:
+  - build
+  - test
+  - package
+
+variables:
+  BUILD_DIR: build-ci
+  CMAKE_BUILD_TYPE: RelWithDebInfo
+  PORT: Linux
+  GIT_SUBMODULE_STRATEGY: recursive
+  GIT_DEPTH: "50"
+
+build:purc:
+  stage: build
+  script:
+    - cmake -S . -B "${BUILD_DIR}" -DPORT="${PORT}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    - cmake --build "${BUILD_DIR}" -- -j"$(nproc)"
+  artifacts:
+    when: always
+    expire_in: 3 days
+    paths:
+      - ${BUILD_DIR}/
+
+test:purc:
+  stage: test
+  needs:
+    - job: build:purc
+      artifacts: true
+  script:
+    - ctest --test-dir "${BUILD_DIR}" --output-on-failure -j"$(nproc)"
+
+package:purc:
+  stage: package
+  needs:
+    - job: test:purc
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "release"'
+    - when: never
+  script:
+    - cmake --install "${BUILD_DIR}" --prefix "${CI_PROJECT_DIR}/dist"
+    - tar -C "${CI_PROJECT_DIR}" -czf "purc-${CI_COMMIT_SHORT_SHA}.tar.gz" dist
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - purc-${CI_COMMIT_SHORT_SHA}.tar.gz
