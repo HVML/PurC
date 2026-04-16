@@ -1,0 +1,41 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - when: never
+
+default:
+  tags:
+    - hybridrun-shell
+  interruptible: true
+  before_script:
+    - cmake --version
+    - ctest --version
+
+stages:
+  - build
+  - test
+
+variables:
+  BUILD_DIR: build-ci
+  CMAKE_BUILD_TYPE: RelWithDebInfo
+  PORT: Linux
+  GIT_SUBMODULE_STRATEGY: recursive
+  GIT_DEPTH: "50"
+  GIT_STRATEGY: fetch
+  GIT_CLEAN_FLAGS: none
+
+build:purc:
+  stage: build
+  script:
+    - cmake -S . -B "${BUILD_DIR}" -DPORT="${PORT}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    - cmake --build "${BUILD_DIR}" -- -j"$(nproc)"
+    - |
+      sudo cmake --install "${BUILD_DIR}"
+
+test:purc:
+  stage: test
+  script:
+    - cd "${BUILD_DIR}"
+    - SHOW_STDERR=1 ./run_all_tests.sh

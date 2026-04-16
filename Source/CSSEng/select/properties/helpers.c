@@ -42,6 +42,7 @@ css_unit css__to_css_unit(uint32_t u)
 	case UNIT_VMIN: return CSS_UNIT_VMIN;
 	case UNIT_VMAX: return CSS_UNIT_VMAX;
 	case UNIT_Q: return CSS_UNIT_Q;
+	case UNIT_FR: return CSS_UNIT_FR;
 	case UNIT_PCT: return CSS_UNIT_PCT;
 	case UNIT_DEG: return CSS_UNIT_DEG;
 	case UNIT_GRAD: return CSS_UNIT_GRAD;
@@ -543,4 +544,3 @@ css_error css__cascade_counter_increment_reset(uint32_t opv, css_style *style,
 
 	return CSS_OK;
 }
-

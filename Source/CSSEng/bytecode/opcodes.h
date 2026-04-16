@@ -240,6 +240,11 @@ enum op_column_gap {
 	COLUMN_GAP_SET			= 0x0080
 };
 
+enum op_row_gap {
+	ROW_GAP_NORMAL		= 0x0000,
+	ROW_GAP_SET			= 0x0080
+};
+
 enum op_column_rule_color {
 	COLUMN_RULE_COLOR_TRANSPARENT	= COLOR_TRANSPARENT,
 	COLUMN_RULE_COLOR_CURRENT_COLOR	= COLOR_CURRENT_COLOR,
@@ -849,14 +854,43 @@ enum op_z_index {
 
 enum op_grid_template_columns {
 	GRID_TEMPLATE_COLUMNS_SET			= 0x0080,
+	GRID_TEMPLATE_COLUMNS_AUTO			= 0x0001,
 
 	GRID_TEMPLATE_COLUMNS_END			= 0x0000
 };
 
 enum op_grid_template_rows {
 	GRID_TEMPLATE_ROWS_SET			= 0x0080,
+	GRID_TEMPLATE_ROWS_AUTO			= 0x0001,
 
 	GRID_TEMPLATE_ROWS_END			= 0x0000
+};
+
+enum op_grid_template_areas {
+	GRID_TEMPLATE_AREAS_STRING		= 0x0001,
+	GRID_TEMPLATE_AREAS_NONE		= 0x0000
+};
+
+enum op_grid_auto_flow {
+	GRID_AUTO_FLOW_ROW				= 0x0000,
+	GRID_AUTO_FLOW_COLUMN			= 0x0001,
+	GRID_AUTO_FLOW_ROW_DENSE		= 0x0002,
+	GRID_AUTO_FLOW_COLUMN_DENSE		= 0x0003
+};
+
+enum op_grid_auto_rows {
+	GRID_AUTO_ROWS_SET			= 0x0080,
+	GRID_AUTO_ROWS_AUTO			= 0x0000
+};
+
+enum op_grid_auto_columns {
+	GRID_AUTO_COLUMNS_SET			= 0x0080,
+	GRID_AUTO_COLUMNS_AUTO			= 0x0000
+};
+
+enum op_grid_area {
+	GRID_AREA_NAME				= 0x0001,
+	GRID_AREA_AUTO				= 0x0000
 };
 
 

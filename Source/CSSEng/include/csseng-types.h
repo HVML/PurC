@@ -116,6 +116,7 @@ typedef enum css_unit {
 	CSS_UNIT_DPI                = 0x1d,
 	CSS_UNIT_DPCM               = 0x1e,
 	CSS_UNIT_DPPX               = 0x1f,
+	CSS_UNIT_FR                 = 0x20,
 } css_unit;
 
 typedef struct css_media_ratio {

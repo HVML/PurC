@@ -678,4 +678,43 @@ css_error css__parse_background_size(css_language *c,
 css_error css__parse_background_size_impl(css_language *c,
         const parserutils_vector *vector, int *ctx,
         css_style *result, int np);
+
+css_error css__parse_row_gap(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_gap(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_grid_gap(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_grid_template_areas(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_grid(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_grid_auto_flow(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_grid_auto_flow_impl(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result, int np);
+
+css_error css__parse_grid_auto_rows(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_grid_auto_columns(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_grid_area(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
 #endif

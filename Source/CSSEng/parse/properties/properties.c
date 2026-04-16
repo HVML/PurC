@@ -218,4 +218,13 @@ const css_prop_handler property_handlers[LAST_PROP + 1 - FIRST_PROP] =
     css__parse__foil_color_secondary,
     css__parse__foil_candidate_marks,
     css__parse_background_size,
+    css__parse_row_gap,
+    css__parse_gap,
+    css__parse_grid_gap,
+    css__parse_grid_template_areas,
+    css__parse_grid_auto_flow,
+    css__parse_grid_auto_rows,
+    css__parse_grid_auto_columns,
+    css__parse_grid,
+    css__parse_grid_area,
 };
