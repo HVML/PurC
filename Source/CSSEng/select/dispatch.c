@@ -739,5 +739,29 @@ struct prop_table prop_dispatch[CSS_N_PROPERTIES] = {
         PROPERTY_FUNCS(background_size),
         0,
     },
+    {
+        PROPERTY_FUNCS(row_gap),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(grid_template_areas),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(grid_auto_flow),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(grid_auto_rows),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(grid_auto_columns),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(grid_area),
+        0,
+    },
 
 };

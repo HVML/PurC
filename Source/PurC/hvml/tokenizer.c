@@ -2123,7 +2123,8 @@ BEGIN_STATE(TKZ_STATE_ATTRIBUTE_VALUE_DOUBLE_QUOTED)
             ADVANCE_TO(TKZ_STATE_CHARACTER_REFERENCE);
         }
 #endif
-        if (is_c0(character)) {
+        if (is_c0(character) &&
+                character != '\n' && character != '\r' && character != '\t') {
             uint32_t c = tkz_buffer_get_last_char(parser->temp_buffer);
             if (c != '\\') {
                 SET_ERR(PCHVML_ERROR_UNEXPECTED_UNESCAPED_CONTROL_CHARACTER);
@@ -2145,6 +2146,12 @@ BEGIN_STATE(TKZ_STATE_ATTRIBUTE_VALUE_DOUBLE_QUOTED)
         /* end with '"' + other char */
         tkz_ucs_delete_tail(parser->temp_ucs, 2);
         node = parse_ejson_ex(parser, parser->temp_ucs, true);
+        if (!node) {
+            node = TEMP_BUFFER_TO_VCM_NODE();
+            if (node) {
+                node->position = 0;
+            }
+        }
         RESET_TEMP_UCS();
     }
     if (node) {
@@ -2187,7 +2194,8 @@ BEGIN_STATE(TKZ_STATE_ATTRIBUTE_VALUE_SINGLE_QUOTED)
             SET_RETURN_STATE(curr_state);
             ADVANCE_TO(TKZ_STATE_ATTRIBUTE_STRING_ESCAPE);
         }
-        if (is_c0(character)) {
+        if (is_c0(character) &&
+                character != '\n' && character != '\r' && character != '\t') {
             SET_ERR(PCHVML_ERROR_UNEXPECTED_UNESCAPED_CONTROL_CHARACTER);
             RETURN_AND_STOP_PARSE();
         }
@@ -2426,6 +2434,10 @@ BEGIN_STATE(TKZ_STATE_CONTENT_JSONEE)
         tkz_reader_reconsume_last_char(parser->reader);
         parser->token = pchvml_token_new_vcm(node);
         RETURN_AND_SWITCH_TO(TKZ_STATE_DATA);
+    }
+    else{
+        tkz_reader_reconsume_last_char(parser->reader);
+        RECONSUME_IN(TKZ_STATE_CONTENT_TEXT);
     }
     RETURN_AND_STOP_PARSE();
 END_STATE()

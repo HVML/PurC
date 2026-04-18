@@ -195,6 +195,12 @@ enum css_properties_e {
 	CSS_PROP_FOIL_COLOR_SECONDARY = 0xb1,
 	CSS_PROP_FOIL_CANDIDATE_MARKS = 0xb2,
 	CSS_PROP_BACKGROUND_SIZE = 0xb3,
+	CSS_PROP_ROW_GAP = 0xb4,
+	CSS_PROP_GRID_TEMPLATE_AREAS = 0xb5,
+	CSS_PROP_GRID_AUTO_FLOW = 0xb6,
+	CSS_PROP_GRID_AUTO_ROWS = 0xb7,
+	CSS_PROP_GRID_AUTO_COLUMNS = 0xb8,
+	CSS_PROP_GRID_AREA = 0xb9,
 
 	CSS_N_PROPERTIES
 };
@@ -399,6 +405,12 @@ enum css_column_gap_e {
 	CSS_COLUMN_GAP_INHERIT			= 0x0,
 	CSS_COLUMN_GAP_SET			= 0x1,
 	CSS_COLUMN_GAP_NORMAL			= 0x2
+};
+
+enum css_row_gap_e {
+	CSS_ROW_GAP_INHERIT			= 0x0,
+	CSS_ROW_GAP_SET			= 0x1,
+	CSS_ROW_GAP_NORMAL			= 0x2
 };
 
 enum css_column_rule_color_e {
@@ -944,6 +956,38 @@ enum css_grid_template_rows_e {
 	CSS_GRID_TEMPLATE_ROWS_INHERIT			= 0x0,
 	CSS_GRID_TEMPLATE_ROWS_SET				= 0x1,
 	CSS_GRID_TEMPLATE_ROWS_AUTO				= 0x2
+};
+
+enum css_grid_template_areas_e {
+	CSS_GRID_TEMPLATE_AREAS_INHERIT			= 0x0,
+	CSS_GRID_TEMPLATE_AREAS_STRING				= 0x1,
+	CSS_GRID_TEMPLATE_AREAS_NONE				= 0x2
+};
+
+enum css_grid_auto_flow_e {
+	CSS_GRID_AUTO_FLOW_INHERIT			= 0x0,
+	CSS_GRID_AUTO_FLOW_ROW				= 0x1,
+	CSS_GRID_AUTO_FLOW_COLUMN			= 0x2,
+	CSS_GRID_AUTO_FLOW_ROW_DENSE		= 0x3,
+	CSS_GRID_AUTO_FLOW_COLUMN_DENSE		= 0x4
+};
+
+enum css_grid_auto_rows_e {
+	CSS_GRID_AUTO_ROWS_INHERIT			= 0x0,
+	CSS_GRID_AUTO_ROWS_SET				= 0x1,
+	CSS_GRID_AUTO_ROWS_AUTO				= 0x2
+};
+
+enum css_grid_auto_columns_e {
+	CSS_GRID_AUTO_COLUMNS_INHERIT			= 0x0,
+	CSS_GRID_AUTO_COLUMNS_SET				= 0x1,
+	CSS_GRID_AUTO_COLUMNS_AUTO				= 0x2
+};
+
+enum css_grid_area_e {
+	CSS_GRID_AREA_INHERIT			= 0x0,
+	CSS_GRID_AREA_NAME			= 0x1,
+	CSS_GRID_AREA_AUTO			= 0x2
 };
 
 enum css_grid_column_start_e {

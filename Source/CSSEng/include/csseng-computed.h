@@ -363,6 +363,10 @@ uint8_t css_computed_column_gap(
 		const css_computed_style *style,
 		css_fixed *length, css_unit *unit);
 
+uint8_t css_computed_row_gap(
+		const css_computed_style *style,
+		css_fixed *length, css_unit *unit);
+
 uint8_t css_computed_column_rule_color(
 		const css_computed_style *style,
 		css_color *color);
@@ -511,6 +515,24 @@ uint8_t css_computed_grid_template_rows(
         int32_t* n_values,
 		css_fixed** values, css_unit** units);
 
+uint8_t css_computed_grid_template_areas(
+		const css_computed_style *style,
+		lwc_string ***rows);
+
+uint8_t css_computed_grid_auto_flow(
+		const css_computed_style *style);
+
+uint8_t css_computed_grid_auto_rows(
+		const css_computed_style *style,
+		css_fixed *length, css_unit *unit);
+
+uint8_t css_computed_grid_auto_columns(
+		const css_computed_style *style,
+		css_fixed *length, css_unit *unit);
+
+uint8_t css_computed_grid_area(
+		const css_computed_style *style,
+		lwc_string **name);
 uint8_t css_computed_border_top_left_radius(
         const css_computed_style *style,
         css_fixed *length, css_unit *unit);
