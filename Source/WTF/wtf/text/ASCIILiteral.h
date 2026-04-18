@@ -57,7 +57,7 @@ private:
 
 inline namespace StringLiterals {
 
-constexpr ASCIILiteral operator"" _s(const char* characters, size_t n)
+constexpr ASCIILiteral operator""_s(const char* characters, size_t n)
 {
 #if ENABLE_ASSERTS
     for (size_t i = 0; i < n; ++i)

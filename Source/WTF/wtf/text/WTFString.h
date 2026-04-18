@@ -663,7 +663,7 @@ template<unsigned length> inline bool startsWithLettersIgnoringASCIICase(const S
 
 inline namespace StringLiterals {
 
-inline String operator"" _str(const char* characters, size_t)
+inline String operator""_str(const char* characters, size_t)
 {
     return ASCIILiteral::fromLiteralUnsafe(characters);
 }
