@@ -384,3 +384,29 @@ pcejson_is_finished_stream(struct pcejson *parser, uint32_t character)
     }
     return false;
 }
+
+bool
+pcejson_lookahead_is(struct pcejson *parser, uint32_t character)
+{
+    if (!parser || !parser->tkz_reader) {
+        return false;
+    }
+
+    struct tkz_uc saved_uc = {0};
+    struct tkz_uc *curr = tkz_reader_current(parser->tkz_reader);
+    if (curr) {
+        saved_uc = *curr;
+    }
+
+    struct tkz_uc *next = tkz_reader_next_char(parser->tkz_reader);
+    if (!next) {
+        return false;
+    }
+
+    bool ret = next->character == character;
+    tkz_reader_reconsume_last_char(parser->tkz_reader);
+    if (curr) {
+        *curr = saved_uc;
+    }
+    return ret;
+}

@@ -1079,7 +1079,9 @@ BEGIN_STATE(EJSON_TKZ_STATE_CONTROL)
     }
     if (is_operator_sign(character)) {
         if (is_any_op_expr(top)) {
-            if ((character == '/' || character == '>') && pcejson_token_is_closed(top)) {
+            if ((character == '>'
+                    || (character == '/' && pcejson_lookahead_is(parser, '>')))
+                    && pcejson_token_is_closed(top)) {
                 RECONSUME_IN(EJSON_TKZ_STATE_FINISHED);
             }
             RECONSUME_IN(EJSON_TKZ_STATE_OP_SIGN);
@@ -1141,6 +1143,16 @@ BEGIN_STATE(EJSON_TKZ_STATE_CONTROL)
     }
     if (character == ')') {
         struct pcejson_token *prev = tkz_prev_token();
+        if (top && top->type == ETT_VALUE && top->node == NULL &&
+                prev && prev->node && is_any_op_expr(prev)) {
+            struct pcvcm_node *last = pcvcm_node_last_child(prev->node);
+            if (last && last->type >= PCVCM_NODE_TYPE_OP_FIRST
+                    && last->type <= PCVCM_NODE_TYPE_OP_LAST
+                    && last->type != PCVCM_NODE_TYPE_OP_LP) {
+                SET_ERR(PCEJSON_ERROR_UNEXPECTED_CHARACTER);
+                RETURN_AND_STOP_PARSE();
+            }
+        }
         if (top && top->type == ETT_VALUE && prev &&
             prev->type == ETT_OP_COND_ELSE) {
             RECONSUME_IN(EJSON_TKZ_STATE_OP_CONDITIONAL);
@@ -5469,6 +5481,14 @@ BEGIN_STATE(EJSON_TKZ_STATE_OP_MUL)
 END_STATE()
 
 BEGIN_STATE(EJSON_TKZ_STATE_OP_DIV)
+    if (character == '*') {
+        SET_ERR(PCEJSON_ERROR_UNEXPECTED_CHARACTER);
+        RETURN_AND_STOP_PARSE();
+    }
+    if (character == ')') {
+        SET_ERR(PCEJSON_ERROR_UNEXPECTED_CHARACTER);
+        RETURN_AND_STOP_PARSE();
+    }
     if (character == '/') {
         APPEND_TO_TEMP_BUFFER(character);
         ADVANCE_TO(EJSON_TKZ_STATE_OP_DIV);

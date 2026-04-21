@@ -45,6 +45,7 @@ typedef enum unit {
 	UNIT_VMIN = 18,
 	UNIT_VMAX = 19,
 	UNIT_Q    = 20,
+	UNIT_FR   = 21,
 
 	UNIT_PCT  = (1 << 8),
 
@@ -105,6 +106,5 @@ static inline bool isInherit(css_code_t OPV)
 }
 
 #endif
-
 
 

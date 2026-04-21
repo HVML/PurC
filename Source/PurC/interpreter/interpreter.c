@@ -3639,6 +3639,14 @@ pcintr_util_clear_element(purc_document_t doc, pcdoc_element_t elem,
 
     if (sync_to_rdr) {
         // TODO check stage and send message to rdr
+        pcintr_stack_t stack = pcintr_get_stack();
+        if (stack && doc->ldc > 0 && pcintr_coroutine_is_rdr_attached(stack->co)) {
+            struct pcinst *inst = pcinst_current();
+            pcintr_rdr_send_dom_req_simple_raw(inst,
+                    stack->co, pcintr_doc_op_to_rdr_op(PCDOC_OP_CLEAR),
+                    PCINTR_RDR_NORETURN_REQUEST_ID, elem, NULL, NULL,
+                    PCRDR_MSG_DATA_TYPE_VOID, NULL, 0);
+        }
     }
 }
 

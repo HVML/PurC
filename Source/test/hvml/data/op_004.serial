@@ -1,0 +1,1 @@
+PCHVML_TOKEN_START_TAG|<inherit on=(getMember(getVariable("?"), "targetValue") / 100)>

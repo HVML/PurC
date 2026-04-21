@@ -241,6 +241,38 @@ int to_error(const char* err)
     return -1;
 }
 
+TEST(hvml_token, multiline_attribute_value_allowed)
+{
+    const char *hvml =
+        "<hvml target=\"html\"><body>"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\">"
+        "<path d=\"M 5,150\nC 20,100 35,180 50,140\" fill=\"none\"></path>"
+        "</svg>"
+        "</body></hvml>";
+
+    purc_init_ex(PURC_MODULE_HVML, "cn.fmsoft.hybridos.test", "hvml_token", NULL);
+
+    size_t sz = strlen(hvml);
+    purc_rwstream_t rws = purc_rwstream_new_from_mem((void*)hvml, sz);
+    struct pchvml_parser* parser = pchvml_create(0, 32, rws);
+
+    struct pchvml_token* token = NULL;
+    while ((token = pchvml_next_token(parser)) != NULL) {
+        enum pchvml_token_type type = pchvml_token_get_type(token);
+        pchvml_token_destroy(token);
+        token = NULL;
+        if (type == PCHVML_TOKEN_EOF) {
+            break;
+        }
+    }
+
+    ASSERT_EQ(purc_get_last_error(), PCHVML_SUCCESS);
+
+    pchvml_destroy(parser);
+    purc_rwstream_destroy(rws);
+    purc_cleanup();
+}
+
 TEST_P(hvml_parser_next_token, parse_and_serialize)
 {
     const char* hvml = get_hvml();

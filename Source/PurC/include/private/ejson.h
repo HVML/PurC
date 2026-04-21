@@ -89,9 +89,11 @@ int pcejson_set_state_param_string(struct pcejson *parser);
 bool
 pcejson_is_finished_stream(struct pcejson *parser, uint32_t character);
 
+bool
+pcejson_lookahead_is(struct pcejson *parser, uint32_t character);
+
 #ifdef __cplusplus
 }
 #endif  /* __cplusplus */
 
 #endif /* not defined PURC_PRIVATE_EJSON_H */
-
