@@ -71,16 +71,12 @@ PCHVML_TOKEN_VCM_TREE|"
 
         "
 PCHVML_TOKEN_START_TAG|<init as="itemsData">
-PCHVML_TOKEN_VCM_TREE|"
-        "
 PCHVML_TOKEN_VCM_TREE|make_array(make_object("display", "ta", "value", "ta", "keyclass", "bd"), make_object("display", "tb", "value", "tb", "keyclass", "bd"), make_object("display", "tc", "value", "tc", "keyclass", "bd"))
 PCHVML_TOKEN_END_TAG|</init>
 PCHVML_TOKEN_VCM_TREE|"
 
         "
 PCHVML_TOKEN_START_TAG|<archedata name="item_templ">
-PCHVML_TOKEN_VCM_TREE|"
-            "
 PCHVML_TOKEN_VCM_TREE|concatString("<div class="", getMember(getVariable("?"), "keyclass"), "" value="", getMember(getVariable("?"), "value"), "" hvml-events="click"><div class="text">", getMember(getVariable("?"), "display"), "</div></div>")
 PCHVML_TOKEN_END_TAG|</archedata>
 PCHVML_TOKEN_VCM_TREE|"
@@ -105,8 +101,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
         "
 PCHVML_TOKEN_START_TAG|<update on=getVariable("TIMERS") to="unite">
-PCHVML_TOKEN_VCM_TREE|"
-            "
 PCHVML_TOKEN_VCM_TREE|make_array(make_object("id", "gogogo", "interval", 1000, "active", "no"))
 PCHVML_TOKEN_END_TAG|</update>
 PCHVML_TOKEN_VCM_TREE|"

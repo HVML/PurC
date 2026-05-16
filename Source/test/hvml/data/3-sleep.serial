@@ -31,15 +31,10 @@ PCHVML_TOKEN_START_TAG|<iterate on=0 onlyif=callGetter(getMember(getVariable("L"
 PCHVML_TOKEN_VCM_TREE|"
         "
 PCHVML_TOKEN_START_TAG|<sleep with=callGetter(getMember(getVariable("SYS"), "random"), 10)>
-PCHVML_TOKEN_VCM_TREE|"
-            "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), callGetter(getMember(getVariable("STR"), "join"), "Current time: ", callGetter(getMember(getVariable("SYS"), "time"), "%H:%m")))
 PCHVML_TOKEN_END_TAG|</sleep>
 PCHVML_TOKEN_VCM_TREE|"
     "
 PCHVML_TOKEN_END_TAG|</iterate>
-PCHVML_TOKEN_VCM_TREE|"
-
-    "
 PCHVML_TOKEN_VCM_TREE|{{ callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), callGetter(getMember(getVariable("STR"), "join"), "I slept for ", callGetter(getMember(getVariable("DATA"), "arith_calc"), "-", getMember(getVariable("SYS"), "time"), getVariable("startTime")), " seconds totally")) ; callGetter(getMember(getVariable("L"), "lt"), callGetter(getMember(getVariable("DATA"), "arith_calc"), "-", getMember(getVariable("SYS"), "time"), getVariable("startTime")), 0) }}
 PCHVML_TOKEN_END_TAG|</hvml>

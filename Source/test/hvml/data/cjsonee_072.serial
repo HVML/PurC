@@ -1,5 +1,3 @@
 PCHVML_TOKEN_START_TAG|<init>
-PCHVML_TOKEN_VCM_TREE|"
-"
 PCHVML_TOKEN_VCM_TREE|{{ callSetter(getMember(getVariable("SYS"), "cwd"), "/root") && getMember(getVariable("FS"), "list") || callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), "Cannot change directory to "/root"") ; callSetter(getMember(getVariable("SYS"), "cwd"), "/") && getMember(getVariable("FS"), "list") || false }}
 PCHVML_TOKEN_END_TAG|</init>

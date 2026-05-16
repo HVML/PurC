@@ -22,6 +22,7 @@ css_error css__parse_grid_column_end(css_language *c,
 	const css_token *token;
     css_fixed length = 0;
     uint32_t unit = 0;
+	bool match;
 
 	token = parserutils_vector_iterate(vector, ctx);
 	if (token == NULL) {
@@ -29,21 +30,40 @@ css_error css__parse_grid_column_end(css_language *c,
 		return CSS_INVALID;
 	}
 
-    *ctx = orig_ctx;
-    error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length, &unit);
-    if (error != CSS_OK) {
-        *ctx = orig_ctx;
-        return error;
-    }
+	if (token->type == CSS_TOKEN_IDENT &&
+			(lwc_string_caseless_isequal(token->idata, c->strings[INHERIT],
+					&match) == lwc_error_ok && match)) {
+		return css_stylesheet_style_inherit(result, CSS_PROP_GRID_COLUMN_END);
+	}
 
-    error = css__stylesheet_style_appendOPV(result, CSS_PROP_GRID_COLUMN_END, 0, GRID_COLUMN_END_SET);
-    if (error != CSS_OK)
-        *ctx = orig_ctx;
+	if (token->type == CSS_TOKEN_IDENT &&
+			(lwc_string_caseless_isequal(token->idata, c->strings[AUTO],
+					&match) == lwc_error_ok && match)) {
+		error = css__stylesheet_style_appendOPV(result, CSS_PROP_GRID_COLUMN_END,
+				0, GRID_COLUMN_END_AUTO);
+		if (error != CSS_OK)
+			*ctx = orig_ctx;
+		return error;
+	}
 
-    error = css__stylesheet_style_vappend(result, 2, length, unit);
-    if (error != CSS_OK) {
-        *ctx = orig_ctx;
-        return error;
-    }
+	*ctx = orig_ctx;
+	error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length, &unit);
+	if (error != CSS_OK) {
+		*ctx = orig_ctx;
+		return error;
+	}
+
+	error = css__stylesheet_style_appendOPV(result, CSS_PROP_GRID_COLUMN_END,
+			0, GRID_COLUMN_END_SET);
+	if (error != CSS_OK) {
+		*ctx = orig_ctx;
+		return error;
+	}
+
+	error = css__stylesheet_style_vappend(result, 2, length, unit);
+	if (error != CSS_OK) {
+		*ctx = orig_ctx;
+		return error;
+	}
 	return error;
 }

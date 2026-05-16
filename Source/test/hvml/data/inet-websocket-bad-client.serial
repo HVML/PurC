@@ -13,8 +13,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
         "
 PCHVML_TOKEN_START_TAG|<init as="sslSettings">
-PCHVML_TOKEN_VCM_TREE|"
-            "
 PCHVML_TOKEN_VCM_TREE|make_object("ssl-key", "../Source/test/dvobjs/localhost.key", "ssl-cert", "../Source/test/dvobjs/localhost.crt")
 PCHVML_TOKEN_END_TAG|</init>
 PCHVML_TOKEN_VCM_TREE|"
@@ -68,8 +66,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
                 "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("Accepted a connection: ", getVariable("clientId")))
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
@@ -80,12 +76,8 @@ PCHVML_TOKEN_VCM_TREE|"
 
                 "
 PCHVML_TOKEN_START_TAG|<observe on=getMember(getVariable("clients"), getVariable("clientId")) for="handshake">
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|getVariable("clientId")
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|{{ callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("Got handshake event from ", getVariable("_observedContent"))) ; callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), callGetter(getMember(getVariable("DATA"), "serialize"), getVariable("?"))) ;  }}
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
@@ -95,12 +87,8 @@ PCHVML_TOKEN_VCM_TREE|"
 
                 "
 PCHVML_TOKEN_START_TAG|<observe on=getMember(getVariable("clients"), getVariable("clientId")) for="error">
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|getVariable("clientId")
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|{{ callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("Got error event from ", getVariable("_observedContent"))) ; callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), callGetter(getMember(getVariable("DATA"), "serialize"), getVariable("?"))) ;  }}
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
@@ -114,12 +102,8 @@ PCHVML_TOKEN_VCM_TREE|"
 
                 "
 PCHVML_TOKEN_START_TAG|<observe on=getMember(getVariable("clients"), getVariable("clientId")) for="close">
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|getVariable("clientId")
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|{{ callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("Got error event from ", getVariable("_observedContent"))) ; callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), callGetter(getMember(getVariable("DATA"), "serialize"), getVariable("?"))) }}
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
@@ -142,8 +126,6 @@ PCHVML_TOKEN_START_TAG|<observe on=getVariable("client") for="corState:exited">
 PCHVML_TOKEN_VCM_TREE|"
             "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("Client exited with ", getVariable("?")))
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
@@ -174,8 +156,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
             "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                "
 PCHVML_TOKEN_VCM_TREE|concatString(callGetter(getMember(getVariable("cliStreamSocket"), "writelines"), "Hello from a raw client socket"), ";
 
                 ")
@@ -197,8 +177,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
                 "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                    "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("Client got ", callGetter(getMember(getVariable("DATA"), "serialize"), getVariable("?")), " and is going to close."))
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"

@@ -710,6 +710,22 @@ bool pchvml_parser_is_in_attribute (struct pchvml_parser* parser)
     return parser->token && pchvml_token_is_in_attr(parser->token);
 }
 
+static inline bool
+should_discard_leading_whitespace_in_json_content(uint32_t character)
+{
+    switch (character) {
+        case '\'':
+        case '"':
+        case '`':
+        case '{':
+        case '[':
+        case '$':
+            return true;
+        default:
+            return false;
+    }
+}
+
 void pchvml_switch_to_ejson_state(struct pchvml_parser* parser)
 {
     UNUSED_PARAM(parser);
@@ -888,6 +904,7 @@ BEGIN_STATE(TKZ_STATE_TAG_CONTENT)
         APPEND_TO_TEMP_BUFFER(character);
         ADVANCE_TO(TKZ_STATE_TAG_CONTENT);
     }
+    uint32_t nr_leading_ws = parser->nr_whitespace;
     parser->nr_whitespace = 0;
     if (character == '<') {
         if(!IS_TEMP_BUFFER_EMPTY()) {
@@ -916,6 +933,13 @@ BEGIN_STATE(TKZ_STATE_TAG_CONTENT)
     }
 
     if(!IS_TEMP_BUFFER_EMPTY()) {
+        if (dest_state == TKZ_STATE_CONTENT_JSONEE &&
+                nr_leading_ws > 0 &&
+                should_discard_leading_whitespace_in_json_content(character)) {
+            RESET_TEMP_BUFFER();
+            first_uc = *parser->curr_uc;
+            RECONSUME_IN(dest_state);
+        }
         struct pcvcm_node* node = TEMP_BUFFER_TO_VCM_NODE();
         if (!node) {
             RETURN_AND_STOP_PARSE();
