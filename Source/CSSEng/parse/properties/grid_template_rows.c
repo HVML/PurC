@@ -232,6 +232,20 @@ css_error css__parse_grid_template_rows_impl(css_language *c,
     css_error error;
     const css_token *token;
     bool any = false;
+    bool match;
+
+    token = parserutils_vector_peek(vector, *ctx);
+    if (token == NULL) {
+        *ctx = orig_ctx;
+        return CSS_INVALID;
+    }
+
+    if (token->type == CSS_TOKEN_IDENT &&
+            (lwc_string_caseless_isequal(token->idata, c->strings[INHERIT],
+                    &match) == lwc_error_ok && match)) {
+        parserutils_vector_iterate(vector, ctx);
+        return css_stylesheet_style_inherit(result, CSS_PROP_GRID_TEMPLATE_ROWS);
+    }
 
     for (;;) {
         bool is_auto = false;

@@ -1,6 +1,4 @@
 PCHVML_TOKEN_START_TAG|<hvml>
-PCHVML_TOKEN_VCM_TREE|"
-    "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), "Start of `hvml`")
 PCHVML_TOKEN_START_TAG|<head>
 PCHVML_TOKEN_VCM_TREE|"

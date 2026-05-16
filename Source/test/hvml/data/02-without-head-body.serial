@@ -24,15 +24,10 @@ PCHVML_TOKEN_START_TAG|<iterate on=0 onlyif=callGetter(getMember(getVariable("L"
 PCHVML_TOKEN_VCM_TREE|"
         "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-            "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), callGetter(getMember(getVariable("STR"), "join"), getVariable("?"), ") Hello, world! --from COROUTINE-", getMember(getVariable("CRTN"), "cid")))
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
     "
 PCHVML_TOKEN_END_TAG|</iterate>
-PCHVML_TOKEN_VCM_TREE|"
-
-    "
 PCHVML_TOKEN_VCM_TREE|{{ callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("-- by ", callGetter(getMember(getVariable("SYS"), "const"), "HVML_INTRPR_NAME"))) ; concatString("-- by ", callGetter(getMember(getVariable("SYS"), "const"), "HVML_INTRPR_NAME")) }}
 PCHVML_TOKEN_END_TAG|</hvml>

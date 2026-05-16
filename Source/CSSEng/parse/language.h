@@ -18,6 +18,7 @@
 #include "parse/parse.h"
 #include "parse/propstrings.h"
 
+struct css_style;
 /**
  * CSS namespace mapping
  */
@@ -54,12 +55,57 @@ css_error css__language_create(css_stylesheet *sheet, css_parser *parser,
 		void **language);
 css_error css__language_destroy(css_language *language);
 
+/* CSS3: Custom Properties */
+css_error css__custom_property_create(css_custom_property_map **result);
+css_error css__custom_property_destroy(css_custom_property_map *map);
+css_error css__custom_property_set(css_custom_property_map *map,
+		lwc_string *name, css_token *value);
+css_error css__custom_property_get(css_custom_property_map *map,
+		lwc_string *name, css_token **value);
+
+/* CSS3: Calc Engine */
+css_error css__calc_parse(const parserutils_vector *vector,
+		css_calc_node **expr);
+css_error css__calc_destroy(css_calc_node *expr);
+css_error css__calc_evaluate(css_calc_node *expr,
+		css_calc_context *context, int32_t *result, uint32_t *unit);
+
+/* CSS3: Gradient Parser */
+css_error css__gradient_parse_linear(const parserutils_vector *vector,
+		css_linear_gradient **gradient);
+css_error css__gradient_parse_radial(const parserutils_vector *vector,
+		css_radial_gradient **gradient);
+css_error css__gradient_parse_conic(const parserutils_vector *vector,
+		css_conic_gradient **gradient);
+void css__gradient_destroy(void *gradient);
+
+/* CSS3: Keyframes */
+css_error css__keyframes_create(lwc_string *name,
+		css_keyframes_rule **result);
+css_error css__keyframes_destroy(css_keyframes_rule *keyframes);
+css_error css__keyframes_add_frame(css_keyframes_rule *keyframes,
+		css_keyframe_selector *selector, struct css_style *style);
+
+/* CSS3: @supports */
+css_error css__supports_parse_condition(const parserutils_vector *vector,
+		css_supports_condition **condition);
+void css__supports_condition_destroy(css_supports_condition *condition);
+
+/* CSS3: @layer */
+css_error css__layer_create(lwc_string *name, css_layer **result);
+css_error css__layer_destroy(css_layer *layer);
+css_error css__layer_stack_create(css_layer_stack **result);
+css_error css__layer_stack_destroy(css_layer_stack *stack);
+
+/* CSS3: @container */
+css_error css__container_parse_condition(const parserutils_vector *vector,
+		css_container_condition **condition);
+void css__container_condition_destroy(css_container_condition *condition);
+
 /******************************************************************************
  * Helper functions                                                           *
  ******************************************************************************/
-
-/**
- * Consume all leading whitespace tokens
+ /* Consume all leading whitespace tokens
  *
  * \param vector  The vector to consume from
  * \param ctx     The vector's context
@@ -99,4 +145,3 @@ static inline bool tokenIsChar(const css_token *token, uint8_t c)
 }
 
 #endif
-

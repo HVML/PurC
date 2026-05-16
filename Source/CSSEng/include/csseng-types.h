@@ -275,13 +275,238 @@ typedef struct css_stylesheet css_stylesheet;
 
 typedef struct css_select_ctx css_select_ctx;
 
-typedef struct css_computed_style css_computed_style;
-
-typedef struct css_font_face css_font_face;
-
-typedef struct css_font_face_src css_font_face_src;
-
 typedef struct css_element_selector css_element_selector;
+
+/* CSS3: Custom Properties (CSS Variables) */
+typedef struct css_custom_property {
+	void *name;            /* lwc_string* - variable name (without -- prefix) */
+	void *value;           /* css_token* - Token sequence */
+	bool inherited;
+} css_custom_property;
+
+typedef struct css_custom_property_map {
+	css_custom_property *props;
+	uint32_t count;
+	uint32_t capacity;
+} css_custom_property_map;
+
+/* CSS3: Calc Expression Tree */
+typedef enum {
+	CSS_CALC_NODE_NUMBER,
+	CSS_CALC_NODE_DIMENSION,
+	CSS_CALC_NODE_PERCENTAGE,
+	CSS_CALC_NODE_OPERATOR,
+	CSS_CALC_NODE_FUNCTION,
+	CSS_CALC_NODE_VAR
+} css_calc_node_type;
+
+typedef struct css_calc_node {
+	css_calc_node_type type;
+	union {
+		int32_t number;
+		struct {
+			int32_t value;
+			uint32_t unit;
+		} dimension;
+		int32_t percentage;
+		struct {
+			uint8_t op;
+			void *left;    /* css_calc_node* */
+			void *right;   /* css_calc_node* */
+		} op;
+		struct {
+			uint8_t func;
+			void **args;   /* css_calc_node** */
+			uint32_t nargs;
+		} function;
+		struct {
+			void *var_name;       /* lwc_string* */
+			void *fallback;       /* css_calc_node* */
+		} var;
+	} data;
+} css_calc_node;
+
+typedef struct css_calc_context {
+	int32_t containing_block_width;
+	int32_t containing_block_height;
+	int32_t font_size;
+	int32_t root_font_size;
+	int32_t line_height;
+} css_calc_context;
+
+/* CSS3: Gradients */
+typedef struct css_gradient_stop {
+	uint32_t color;
+	int32_t position;
+	uint32_t unit;
+	bool has_position;
+} css_gradient_stop;
+
+typedef struct css_linear_gradient {
+	int32_t angle;
+	uint32_t angle_unit;
+	css_gradient_stop *stops;
+	uint32_t num_stops;
+	bool repeating;
+} css_linear_gradient;
+
+typedef struct css_radial_gradient {
+	uint32_t shape;
+	uint32_t size;
+	int32_t size_x;
+	int32_t size_y;
+	uint32_t size_unit;
+	int32_t pos_x;
+	int32_t pos_y;
+	uint32_t pos_unit;
+	css_gradient_stop *stops;
+	uint32_t num_stops;
+	bool repeating;
+} css_radial_gradient;
+
+typedef struct css_conic_gradient {
+	int32_t angle;
+	uint32_t angle_unit;
+	int32_t pos_x;
+	int32_t pos_y;
+	uint32_t pos_unit;
+	css_gradient_stop *stops;
+	uint32_t num_stops;
+	bool repeating;
+} css_conic_gradient;
+
+/* CSS3: @keyframes */
+typedef struct css_keyframe_selector {
+	uint8_t type;
+	int32_t percentage;
+} css_keyframe_selector;
+
+typedef struct css_keyframe {
+	css_keyframe_selector *selectors;
+	uint32_t num_selectors;
+	void *style;           /* css_style* */
+	struct css_keyframe *next;
+} css_keyframe;
+
+typedef struct css_keyframes_rule {
+	void *name;            /* lwc_string* */
+	css_keyframe *first_frame;
+	css_keyframe *last_frame;
+	uint32_t frame_count;
+} css_keyframes_rule;
+
+/* CSS3: Animation Properties */
+typedef struct css_animation {
+	void *name;            /* lwc_string* */
+	int32_t duration;
+	void *timing;          /* css_easing_function* */
+	int32_t delay;
+	int32_t iteration_count;
+	uint8_t direction;
+	uint8_t fill_mode;
+	uint8_t play_state;
+} css_animation;
+
+/* CSS3: Transition Properties */
+typedef struct css_transition {
+	uint32_t property;
+	int32_t duration;
+	void *timing;          /* css_easing_function* */
+	int32_t delay;
+} css_transition;
+
+/* CSS3: Easing Functions */
+typedef struct css_easing_function {
+	uint8_t type;
+	union {
+		struct {
+			int32_t x1, y1, x2, y2;
+		} cubic_bezier;
+		struct {
+			int32_t *steps;
+			uint32_t num_steps;
+		} steps;
+	} data;
+} css_easing_function;
+
+/* CSS3: @supports Condition */
+typedef enum {
+	CSS_SUPPORTS_CONDITION_DECLARATION,
+	CSS_SUPPORTS_CONDITION_AND,
+	CSS_SUPPORTS_CONDITION_OR,
+	CSS_SUPPORTS_CONDITION_NOT
+} css_supports_condition_type;
+
+typedef struct css_supports_condition {
+	css_supports_condition_type type;
+	union {
+		struct {
+			void *property;    /* lwc_string* */
+			void *value;       /* css_token* */
+		} declaration;
+		struct {
+			void *left;        /* css_supports_condition* */
+			void *right;       /* css_supports_condition* */
+		} binary;
+		void *child;           /* css_supports_condition* for NOT */
+	} data;
+} css_supports_condition;
+
+/* CSS3: @layer */
+typedef struct css_layer {
+	void *name;            /* lwc_string* */
+	struct css_layer *parent;
+	struct css_layer **children;
+	uint32_t num_children;
+	uint32_t priority;
+} css_layer;
+
+typedef struct css_layer_stack {
+	css_layer **layers;
+	uint32_t num_layers;
+	css_layer *current;
+} css_layer_stack;
+
+/* CSS3: @container */
+typedef enum {
+	CSS_CONTAINER_CONDITION_SIZE,
+	CSS_CONTAINER_CONDITION_STYLE,
+	CSS_CONTAINER_CONDITION_AND,
+	CSS_CONTAINER_CONDITION_OR,
+	CSS_CONTAINER_CONDITION_NOT
+} css_container_condition_type;
+
+typedef struct css_container_condition {
+	css_container_condition_type type;
+	union {
+		struct {
+			uint32_t feature;
+			int32_t value;
+			uint32_t unit;
+		} size;
+		struct {
+			void *property;    /* lwc_string* */
+			void *value;       /* css_token* */
+		} style;
+		struct {
+			void *left;        /* css_container_condition* */
+			void *right;       /* css_container_condition* */
+		} binary;
+		void *child;           /* css_container_condition* for NOT */
+	} data;
+} css_container_condition;
+
+typedef struct css_container {
+	int32_t width;
+	int32_t height;
+	void *style;           /* css_computed_style* */
+} css_container;
+
+/* CSS3: Transform List */
+typedef struct css_transform_list {
+	void **transforms;
+	uint32_t num_transforms;
+} css_transform_list;
 
 #ifdef __cplusplus
 }

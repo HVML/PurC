@@ -25,6 +25,7 @@
 
 typedef struct css_rule css_rule;
 typedef struct css_selector css_selector;
+struct css_font_face;
 
 typedef struct css_style {
 	css_code_t *bytecode;	      /**< Pointer to bytecode */
@@ -142,7 +143,7 @@ typedef struct css_rule_media {
 typedef struct css_rule_font_face {
 	css_rule base;
 
-	css_font_face *font_face;
+	struct css_font_face *font_face;
 } css_rule_font_face;
 
 typedef struct css_rule_page {
@@ -288,4 +289,3 @@ css_error css__stylesheet_string_add(css_stylesheet *sheet,
 		lwc_string *string, uint32_t *string_number);
 
 #endif
-

@@ -27,8 +27,6 @@ PCHVML_TOKEN_START_TAG|<observe on=getVariable("TIMERS") for="expired:clock">
 PCHVML_TOKEN_VCM_TREE|"
                "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-                   "
 PCHVML_TOKEN_VCM_TREE|{{ callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("Going to handle Frame ", getVariable("step"), "...")) ; callGetter(getMember(getMember(getVariable("PY"), "global"), "update_lines"), getVariable("step"), getMember(getMember(getVariable("PY"), "global"), "walks"), getMember(getMember(getVariable("PY"), "global"), "lines")) ; callGetter(getMember(getMember(getMember(getMember(getVariable("PY"), "global"), "fig"), "canvas"), "draw_idle")) ; callGetter(getMember(getMember(getMember(getVariable("PY"), "global"), "fig"), "savefig"), concatString("frame-", getVariable("run"), "-", getMember(getVariable("step"), "svg"))) ; callGetter(getMember(getMember(getVariable("STREAM"), "stdout"), "writelines"), concatString("File frame-", getVariable("run"), "-", getVariable("xyz"), "-", getMember(getVariable("step"), "svg"), " generated")) }}
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"

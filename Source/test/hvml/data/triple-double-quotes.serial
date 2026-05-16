@@ -5,12 +5,8 @@ PCHVML_TOKEN_START_TAG|<body>
 PCHVML_TOKEN_VCM_TREE|"
 "
 PCHVML_TOKEN_START_TAG|<define as="logMsg" at="_topmost">
-PCHVML_TOKEN_VCM_TREE|"
-    "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getVariable("RUNNER"), "enablelog"), "all", "stderr")
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-            "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getVariable("RUNNER"), "logmsg"), getVariable("?"))
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
@@ -54,8 +50,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
     "
 PCHVML_TOKEN_START_TAG|<init as="message" temp>
-PCHVML_TOKEN_VCM_TREE|"
-"
 PCHVML_TOKEN_VCM_TREE|concatString("type: event
 eventName: ", getVariable("eventName"), "
 sourceURI: ", {{ getVariable("sourceURI") || "_renderer" }}, "
@@ -71,8 +65,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
     "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-        "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getVariable("stream"), "send"), getVariable("message"))
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"
@@ -100,8 +92,6 @@ PCHVML_TOKEN_COMMENT|<!-- override data passed to this function -->
 PCHVML_TOKEN_VCM_TREE|"
         "
 PCHVML_TOKEN_START_TAG|<init as="data" at="_last" temp>
-PCHVML_TOKEN_VCM_TREE|"
-"
 PCHVML_TOKEN_VCM_TREE|"PURCMC:120
 HVMLSimulator:1.0
 HTML:5.3
@@ -146,8 +136,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
     "
 PCHVML_TOKEN_START_TAG|<init as="message" temp>
-PCHVML_TOKEN_VCM_TREE|"
-"
 PCHVML_TOKEN_VCM_TREE|concatString("type: response
 requestId: ", getVariable("requestId"), "
 result: ", getVariable("retCode"), "/", callGetter(getMember(getVariable("STR"), "printf"), "%x", getVariable("resultValue")), "
@@ -161,8 +149,6 @@ PCHVML_TOKEN_VCM_TREE|"
 
     "
 PCHVML_TOKEN_START_TAG|<inherit>
-PCHVML_TOKEN_VCM_TREE|"
-        "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(getVariable("stream"), "send"), getVariable("message"))
 PCHVML_TOKEN_END_TAG|</inherit>
 PCHVML_TOKEN_VCM_TREE|"

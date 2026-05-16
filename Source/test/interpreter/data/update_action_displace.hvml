@@ -1,0 +1,55 @@
+<!DOCTYPE hvml SYSTEM 'f: FS MATH PY'>
+<hvml target="html" lang="en">
+    <head>
+        <init as="msg">
+            "hello"
+        </init>
+    </head>
+    <body>
+        <init as="patient_info" at="_root">
+        {
+            "name": "张三",
+            "gender": "男",
+            "age": 58,
+            "room": "302",
+            "bed": "01",
+            "monitoringStartTime": "2026-03-07 08:30:00"
+        }
+        </init>
+        <init as="vital_signs" at="_root">
+        {
+            "heartRate": 75,
+            "bloodOxygen": 98,
+            "systolicPressure": 130,
+            "diastolicPressure": 85,
+            "respiratoryRate": 18,
+            "bloodGlucose": 5.8,
+            "etco2": 38,
+            "activityLevel": "低",
+            "bodyTemperature": 36.8
+        }
+        </init>
+
+        <init as="history_24h" at="_root">
+        [
+        ]
+        </init>
+        <init as="random_v" at="_root">
+        [
+            1000, 95, 239,398,562, 412, 328,543, 798,821, 642,205
+        ]
+        </init>
+        <init as="history_record" with="{'timestamp': '11:00:00'}" />
+        <iterate on 0 onlyif $L.lt($0<, 10) with $DATA.arith('+', $0<, 1) nosetotail>
+            <update on="$history_record" at=".timestamp" to="displace" with=("11:00:" + "$?") />
+            <update on="$history_24h" to="append" with="$history_record" />
+        </iterate>
+
+        <div id="history">
+            <init as="history_cnt" with=$DATA.count($history_24h) temp />
+            <iterate on 0 onlyif $L.lt($0<, $history_cnt) with $DATA.arith('+', $0<, 1) nosetotail>
+               <li><span>time：$history_24h[$?].timestamp</span></li>
+            </iterate>
+        </div>
+    </body>
+</hvml>

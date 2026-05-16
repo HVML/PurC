@@ -9,6 +9,7 @@
 #define libcss_select_h_
 
 #include "csseng-errors.h"
+#include "csseng-fontface.h"
 #include "csseng-functypes.h"
 #include "csseng-hint.h"
 #include "csseng-types.h"

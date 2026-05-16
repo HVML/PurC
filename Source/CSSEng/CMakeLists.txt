@@ -53,6 +53,18 @@ set(CSSEng_PLATFORM_INDEPENDENT_DIRS
 # to ${CSSEng_SOURCES}
 APPEND_ALL_SOURCE_FILES_IN_DIRLIST(CSSEng_SOURCES "${CSSEng_PLATFORM_INDEPENDENT_DIRS}")
 
+list(REMOVE_ITEM CSSEng_SOURCES
+    "parse/properties/animation.c"
+    "parse/properties/calc.c"
+    "parse/properties/color.c"
+    "parse/properties/container.c"
+    "parse/properties/custom_property.c"
+    "parse/properties/gradient.c"
+    "parse/properties/layer.c"
+    "parse/properties/supports.c"
+    "parse/properties/transition.c"
+)
+
 # TODO: List the source files individually.
 list(APPEND CSSEng_SOURCES
 )
