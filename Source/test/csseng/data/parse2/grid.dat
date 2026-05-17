@@ -1,0 +1,81 @@
+#data
+* { display: grid; }
+#errors
+#expected
+| *
+|  display: grid
+#reset
+
+#data
+* { display: inline-grid; }
+#errors
+#expected
+| *
+|  display: inline-grid
+#reset
+
+#data
+* { display: table; }
+#errors
+#expected
+| *
+|  display: table
+#reset
+
+#data
+* { grid-template-columns: 10px 20px; }
+#errors
+#expected
+| *
+|  grid-template-columns: 10px 20px
+#reset
+
+#data
+* { grid-template-rows: 5px 6px; }
+#errors
+#expected
+| *
+|  grid-template-rows: 5px 6px
+#reset
+
+#data
+* { grid-column-start: 1px; grid-column-end: 2px; grid-row-start: 3px; grid-row-end: 4px; }
+#errors
+#expected
+| *
+|  grid-column-start: 1px
+|  grid-column-end: 2px
+|  grid-row-start: 3px
+|  grid-row-end: 4px
+#reset
+
+#data
+* { grid-template-columns: invalid; }
+#errors
+#expected
+| *
+#reset
+
+#data
+* { grid-template-rows: inherit; }
+#errors
+#expected
+| *
+|  grid-template-rows: inherit
+#reset
+
+#data
+* { grid-column-start: inherit !important; }
+#errors
+#expected
+| *
+|  grid-column-start: inherit !important
+#reset
+
+#data
+* { grid-template-columns: 1px 2px !important; }
+#errors
+#expected
+| *
+|  grid-template-columns: 1px 2px !important
+#reset

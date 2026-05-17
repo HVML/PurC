@@ -351,6 +351,64 @@ void css__make_style_important(css_style *style)
 					offset++; /* value */
 				break;
 
+			case CSS_PROP_GRID_COLUMN_START:
+				if (value == GRID_COLUMN_START_SET)
+					offset += 2; /* length + units */
+				break;
+
+			case CSS_PROP_GRID_COLUMN_END:
+				if (value == GRID_COLUMN_END_SET)
+					offset += 2; /* length + units */
+				break;
+
+			case CSS_PROP_GRID_ROW_START:
+				if (value == GRID_ROW_START_SET)
+					offset += 2; /* length + units */
+				break;
+
+			case CSS_PROP_GRID_ROW_END:
+				if (value == GRID_ROW_END_SET)
+					offset += 2; /* length + units */
+				break;
+
+			case CSS_PROP_GRID_TEMPLATE_COLUMNS:
+				while (true) {
+					if (value == GRID_TEMPLATE_COLUMNS_SET)
+						offset += 2; /* length + units */
+
+					opv = bytecode[offset];
+					if (opv == GRID_TEMPLATE_COLUMNS_END) {
+						offset++;
+						break;
+					}
+
+					op = getOpcode(opv);
+					flags = getFlags(opv) | FLAG_IMPORTANT;
+					value = getValue(opv);
+					bytecode[offset] = buildOPV(op, flags, value);
+					offset++;
+				}
+				break;
+
+			case CSS_PROP_GRID_TEMPLATE_ROWS:
+				while (true) {
+					if (value == GRID_TEMPLATE_ROWS_SET)
+						offset += 2; /* length + units */
+
+					opv = bytecode[offset];
+					if (opv == GRID_TEMPLATE_ROWS_END) {
+						offset++;
+						break;
+					}
+
+					op = getOpcode(opv);
+					flags = getFlags(opv) | FLAG_IMPORTANT;
+					value = getValue(opv);
+					bytecode[offset] = buildOPV(op, flags, value);
+					offset++;
+				}
+				break;
+
 			case CSS_PROP_ORPHANS:
 			case CSS_PROP_PITCH_RANGE:
 			case CSS_PROP_RICHNESS:
@@ -437,4 +495,3 @@ void css__make_style_important(css_style *style)
 	}
 
 }
-

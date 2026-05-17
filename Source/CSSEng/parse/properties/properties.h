@@ -459,6 +459,78 @@ css_error css__parse_z_index(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
 
+/* CSS3: Custom Properties */
+css_error css__parse_custom_property(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_var_function(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+/* CSS3: Calc */
+css_error css__parse_calc_function(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+/* CSS3: Gradients */
+css_error css__parse_gradient_function(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+/* CSS3: Animation */
+css_error css__parse_animation_name(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_animation_duration(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_animation_timing_function(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_animation_shorthand(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_keyframes_rule(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_rule **result);
+
+/* CSS3: Transition */
+css_error css__parse_transition_property(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_transition_duration(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_transition_timing_function(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_transition_delay(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_transition_shorthand(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+/* CSS3: @supports */
+css_error css__parse_supports_rule(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_rule **result);
+
+/* CSS3: @layer */
+css_error css__parse_layer_rule(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_rule **result);
+
+/* CSS3: @container */
+css_error css__parse_container_rule(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_rule **result);
+
+/* CSS3: Color */
+css_error css__parse_color_value(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result, uint32_t *color_out);
+
 // grid begin
 css_error css__parse_grid_template_columns(css_language *c,
 		const parserutils_vector *vector, int *ctx,

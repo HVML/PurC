@@ -120,8 +120,6 @@ PCHVML_TOKEN_END_TAG|</div>
 PCHVML_TOKEN_VCM_TREE|"
         "
 PCHVML_TOKEN_START_TAG|<update on=getVariable("TIMERS") to="unite">
-PCHVML_TOKEN_VCM_TREE|"
-            "
 PCHVML_TOKEN_VCM_TREE|make_array(make_object("id", "gogogo", "interval", 1000, "active", "yes"))
 PCHVML_TOKEN_END_TAG|</update>
 PCHVML_TOKEN_VCM_TREE|"

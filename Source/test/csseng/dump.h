@@ -492,6 +492,68 @@ static const char *opcode_names[] = {
 	"flex-wrap",
 	"justify-content",
 	"order",
+	"grid-template-columns",
+	"grid-template-rows",
+	"grid-column-start",
+	"grid-column-end",
+	"grid-row-start",
+	"grid-row-end",
+	"border-top-left-radius",
+	"border-top-right-radius",
+	"border-bottom-left-radius",
+	"border-bottom-right-radius",
+	"text-align-last",
+	"text-justify",
+	"text-overflow",
+	"text-shadow",
+	"word-break",
+	"word-wrap",
+	"baseline-shift",
+	"clip-path",
+	"clip-rule",
+	"comp-op",
+	"enable-background",
+	"fill",
+	"fill-opacity",
+	"fill-rule",
+	"filter",
+	"flood-color",
+	"flood-opacity",
+	"font-stretch",
+	"marker-start",
+	"marker-mid",
+	"marker-end",
+	"mask",
+	"shape-rendering",
+	"stop-color",
+	"stop-opacity",
+	"stroke",
+	"stroke-width",
+	"stroke-opacity",
+	"stroke-dasharray",
+	"stroke-dashoffset",
+	"stroke-linecap",
+	"stroke-linejoin",
+	"stroke-miterlimit",
+	"text-anchor",
+	"text-rendering",
+	"transform",
+	"line-break",
+	"appearance",
+	"foil-color-info",
+	"foil-color-warning",
+	"foil-color-danger",
+	"foil-color-success",
+	"foil-color-primary",
+	"foil-color-secondary",
+	"foil-candidate-marks",
+	"background-size",
+	"row-gap",
+	"grid-template-areas",
+	"grid-auto-flow",
+	"grid-auto-rows",
+	"grid-auto-columns",
+	"grid-area",
 };
 
 static void dump_css_fixed(css_fixed f, char **ptr)
@@ -1781,6 +1843,12 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 				case DISPLAY_INLINE_FLEX:
 					*ptr += sprintfltr(*ptr, "inline-flex");
 					break;
+				case DISPLAY_GRID:
+					*ptr += sprintfltr(*ptr, "grid");
+					break;
+				case DISPLAY_INLINE_GRID:
+					*ptr += sprintfltr(*ptr, "inline-grid");
+					break;
 				}
 				break;
 			case CSS_PROP_ELEVATION:
@@ -2253,6 +2321,130 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 					dump_number(val, ptr);
 				}
 					break;
+				}
+				break;
+			case CSS_PROP_GRID_COLUMN_START:
+				switch (value) {
+				case GRID_COLUMN_START_SET:
+				{
+					uint32_t unit;
+					css_fixed val = *((css_fixed *) bytecode);
+					ADVANCE(sizeof(val));
+					unit = *((uint32_t *) bytecode);
+					ADVANCE(sizeof(unit));
+					dump_unit(val, unit, ptr);
+				}
+					break;
+				case GRID_COLUMN_START_AUTO:
+					*ptr += sprintfltr(*ptr, "auto");
+					break;
+				}
+				break;
+			case CSS_PROP_GRID_COLUMN_END:
+				switch (value) {
+				case GRID_COLUMN_END_SET:
+				{
+					uint32_t unit;
+					css_fixed val = *((css_fixed *) bytecode);
+					ADVANCE(sizeof(val));
+					unit = *((uint32_t *) bytecode);
+					ADVANCE(sizeof(unit));
+					dump_unit(val, unit, ptr);
+				}
+					break;
+				case GRID_COLUMN_END_AUTO:
+					*ptr += sprintfltr(*ptr, "auto");
+					break;
+				}
+				break;
+			case CSS_PROP_GRID_ROW_START:
+				switch (value) {
+				case GRID_ROW_START_SET:
+				{
+					uint32_t unit;
+					css_fixed val = *((css_fixed *) bytecode);
+					ADVANCE(sizeof(val));
+					unit = *((uint32_t *) bytecode);
+					ADVANCE(sizeof(unit));
+					dump_unit(val, unit, ptr);
+				}
+					break;
+				case GRID_ROW_START_AUTO:
+					*ptr += sprintfltr(*ptr, "auto");
+					break;
+				}
+				break;
+			case CSS_PROP_GRID_ROW_END:
+				switch (value) {
+				case GRID_ROW_END_SET:
+				{
+					uint32_t unit;
+					css_fixed val = *((css_fixed *) bytecode);
+					ADVANCE(sizeof(val));
+					unit = *((uint32_t *) bytecode);
+					ADVANCE(sizeof(unit));
+					dump_unit(val, unit, ptr);
+				}
+					break;
+				case GRID_ROW_END_AUTO:
+					*ptr += sprintfltr(*ptr, "auto");
+					break;
+				}
+				break;
+			case CSS_PROP_GRID_TEMPLATE_COLUMNS:
+				while (value != GRID_TEMPLATE_COLUMNS_END) {
+					switch (value) {
+					case GRID_TEMPLATE_COLUMNS_SET:
+					{
+						uint32_t unit;
+						css_fixed val = *((css_fixed *) bytecode);
+						ADVANCE(sizeof(val));
+						unit = *((uint32_t *) bytecode);
+						ADVANCE(sizeof(unit));
+						dump_unit(val, unit, ptr);
+					}
+						break;
+					case GRID_TEMPLATE_COLUMNS_AUTO:
+						*ptr += sprintfltr(*ptr, "auto");
+						break;
+					}
+
+					{
+						uint32_t next_opv = *((uint32_t *) bytecode);
+						ADVANCE(sizeof(next_opv));
+						value = getValue(next_opv);
+					}
+
+					if (value != GRID_TEMPLATE_COLUMNS_END)
+						*ptr += sprintfltr(*ptr, " ");
+				}
+				break;
+			case CSS_PROP_GRID_TEMPLATE_ROWS:
+				while (value != GRID_TEMPLATE_ROWS_END) {
+					switch (value) {
+					case GRID_TEMPLATE_ROWS_SET:
+					{
+						uint32_t unit;
+						css_fixed val = *((css_fixed *) bytecode);
+						ADVANCE(sizeof(val));
+						unit = *((uint32_t *) bytecode);
+						ADVANCE(sizeof(unit));
+						dump_unit(val, unit, ptr);
+					}
+						break;
+					case GRID_TEMPLATE_ROWS_AUTO:
+						*ptr += sprintfltr(*ptr, "auto");
+						break;
+					}
+
+					{
+						uint32_t next_opv = *((uint32_t *) bytecode);
+						ADVANCE(sizeof(next_opv));
+						value = getValue(next_opv);
+					}
+
+					if (value != GRID_TEMPLATE_ROWS_END)
+						*ptr += sprintfltr(*ptr, " ");
 				}
 				break;
 			case CSS_PROP_PADDING_TOP:

@@ -4679,6 +4679,12 @@ BEGIN_STATE(EJSON_TKZ_STATE_PARAM_STRING)
         APPEND_TO_TEMP_BUFFER(character);
         ADVANCE_TO(EJSON_TKZ_STATE_RAW_STRING);
     }
+    if (is_ascii_digit(character) || character == '-') {
+        tkz_stack_push(ETT_UNQUOTED_S);
+        tkz_stack_push(ETT_VALUE);
+        APPEND_TO_TEMP_BUFFER(character);
+        ADVANCE_TO(EJSON_TKZ_STATE_RAW_STRING);
+    }
     RECONSUME_IN(EJSON_TKZ_STATE_UNQUOTED);
 END_STATE()
 

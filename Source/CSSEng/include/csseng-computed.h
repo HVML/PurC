@@ -29,6 +29,7 @@ extern "C" {
 
 struct css_hint;
 struct css_select_handler;
+typedef struct css_computed_style css_computed_style;
 
 typedef struct css_computed_counter {
 	lwc_string *name;

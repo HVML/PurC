@@ -1,0 +1,55 @@
+<!DOCTYPE hvml SYSTEM 'f: FS MATH PY'>
+<hvml target="html" lang="en">
+    <head>
+    </head>
+    <body>
+        <init as="x" at="_root">
+            "Hello World!"
+        </init>
+
+        <init as="s_single" at="_root">
+
+            'Hello World!'
+        </init>
+
+        <init as="s_double" at="_root">
+        
+            "Hello World!"
+        </init>
+
+        <init as="s_var" at="_root">
+        
+            $x
+        </init>
+
+        <div id="contenttext">
+            <li><span>single:$s_single</span></li>
+            <li><span>double:$s_double</span></li>
+            <li><span>var:$s_var</span></li>
+            <li><span>
+                'Hello World!'
+                </span>
+            </li>
+            <li><span>
+                "Hello World!"
+                </span>
+            </li>
+            <li><span>
+                $x
+                </span>
+            </li>
+            <li><span>
+                'Hello World!'
+                </span>
+            </li>
+            <li><span>
+                Hello World!
+                </span>
+            </li>
+            <li><span>
+                some text before:     $x
+                </span>
+            </li>
+        </div>
+    </body>
+</hvml>

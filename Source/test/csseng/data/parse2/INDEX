@@ -21,5 +21,6 @@ overflow.dat			Overflow property tests
 padding.dat			Padding property tests
 multicol.dat			Multi-column layout property tests
 flexbox.dat			Flexbox properties and shorthands tests
+grid.dat				Grid layout property tests
 units.dat			Length unit tests
 dodgy-media-block.dat		Media block with incomplete ruleset

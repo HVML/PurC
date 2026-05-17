@@ -2,8 +2,6 @@ PCHVML_TOKEN_START_TAG|<hvml>
 PCHVML_TOKEN_VCM_TREE|"
     "
 PCHVML_TOKEN_START_TAG|<div>
-PCHVML_TOKEN_VCM_TREE|"
-        "
 PCHVML_TOKEN_VCM_TREE|callGetter(getMember(callGetter(getMember(getVariable("DOC"), "query"), "#c_query"), "count"))
 PCHVML_TOKEN_END_TAG|</div>
 PCHVML_TOKEN_VCM_TREE|"

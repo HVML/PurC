@@ -459,6 +459,9 @@ out:
     return ret;
 }
 
+static inline purc_variant_t
+prepare_value_for_write(purc_variant_t v);
+
 static UNUSED_FUNCTION int
 update_variant_object(purc_variant_t dst, purc_variant_t src,
         purc_variant_t key, enum update_action op,
@@ -495,7 +498,14 @@ update_variant_object(purc_variant_t dst, purc_variant_t src,
                 break;
             }
 
-            bool ok = purc_variant_object_set(dst, k, v);
+            purc_variant_t w = prepare_value_for_write(v);
+            if (w == PURC_VARIANT_INVALID) {
+                purc_variant_unref(v);
+                purc_variant_unref(k);
+                break;
+            }
+            bool ok = purc_variant_object_set(dst, k, w);
+            purc_variant_unref(w);
             purc_variant_unref(v);
             purc_variant_unref(k);
 
@@ -508,7 +518,31 @@ update_variant_object(purc_variant_t dst, purc_variant_t src,
                 purc_set_error(PURC_ERROR_INVALID_VALUE);
                 break;
             }
-            ret = pcvariant_container_displace(dst, src, silently);
+            if (!purc_variant_is_object(src)) {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                break;
+            }
+            if (!pcvariant_object_clear(dst, silently)) {
+                break;
+            }
+            purc_variant_t k, v;
+            bool ok_all = true;
+            foreach_key_value_in_variant_object(src, k, v) {
+                purc_variant_t w = prepare_value_for_write(v);
+                if (w == PURC_VARIANT_INVALID) {
+                    ok_all = false;
+                    break;
+                }
+                bool ok = purc_variant_object_set(dst, k, w);
+                purc_variant_unref(w);
+                if (!ok) {
+                    ok_all = false;
+                    break;
+                }
+            } end_foreach;
+            if (ok_all) {
+                ret = 0;
+            }
         }
         break;
 
@@ -541,9 +575,26 @@ update_variant_object(purc_variant_t dst, purc_variant_t src,
                 purc_set_error(PURC_ERROR_INVALID_VALUE);
                 break;
             }
-            ssize_t sz = purc_variant_object_unite(dst, src,
-                        PCVRNT_CR_METHOD_OVERWRITE);
-            if (sz >= 0) {
+            if (!purc_variant_is_object(src)) {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                break;
+            }
+            purc_variant_t k, v;
+            bool ok_all = true;
+            foreach_key_value_in_variant_object(src, k, v) {
+                purc_variant_t w = prepare_value_for_write(v);
+                if (w == PURC_VARIANT_INVALID) {
+                    ok_all = false;
+                    break;
+                }
+                bool ok = purc_variant_object_set(dst, k, w);
+                purc_variant_unref(w);
+                if (!ok) {
+                    ok_all = false;
+                    break;
+                }
+            } end_foreach;
+            if (ok_all) {
                 ret = 0;
             }
         }
@@ -579,7 +630,35 @@ update_variant_object(purc_variant_t dst, purc_variant_t src,
                 purc_set_error(PURC_ERROR_INVALID_VALUE);
                 break;
             }
-            if (-1 != purc_variant_object_xor(dst, src)) {
+            if (!purc_variant_is_object(src)) {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                break;
+            }
+            purc_variant_t k, v;
+            bool ok_all = true;
+            foreach_key_value_in_variant_object(src, k, v) {
+                purc_variant_t o = purc_variant_object_get_ex(dst, k, true);
+                if (o) {
+                    if (!purc_variant_object_remove(dst, k, true)) {
+                        ok_all = false;
+                        break;
+                    }
+                }
+                else {
+                    purc_variant_t w = prepare_value_for_write(v);
+                    if (w == PURC_VARIANT_INVALID) {
+                        ok_all = false;
+                        break;
+                    }
+                    bool ok = purc_variant_object_set(dst, k, w);
+                    purc_variant_unref(w);
+                    if (!ok) {
+                        ok_all = false;
+                        break;
+                    }
+                }
+            } end_foreach;
+            if (ok_all) {
                 ret = 0;
             }
         }
@@ -591,8 +670,30 @@ update_variant_object(purc_variant_t dst, purc_variant_t src,
                 purc_set_error(PURC_ERROR_INVALID_VALUE);
                 break;
             }
-            if (-1 == purc_variant_object_overwrite(dst, src,
-                        PCVRNT_NR_METHOD_IGNORE)) {
+            if (!purc_variant_is_object(src)) {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                break;
+            }
+            purc_variant_t k, v;
+            bool ok_all = true;
+            foreach_key_value_in_variant_object(src, k, v) {
+                purc_variant_t o = purc_variant_object_get_ex(dst, k, true);
+                if (!o) {
+                    continue;
+                }
+                purc_variant_t w = prepare_value_for_write(v);
+                if (w == PURC_VARIANT_INVALID) {
+                    ok_all = false;
+                    break;
+                }
+                bool ok = purc_variant_object_set(dst, k, w);
+                purc_variant_unref(w);
+                if (!ok) {
+                    ok_all = false;
+                    break;
+                }
+            } end_foreach;
+            if (ok_all) {
                 ret = 0;
             }
         }
@@ -612,22 +713,43 @@ update_variant_object(purc_variant_t dst, purc_variant_t src,
     return ret;
 }
 
+static inline purc_variant_t
+prepare_value_for_write(purc_variant_t v)
+{
+    if (v == PURC_VARIANT_INVALID) {
+        return PURC_VARIANT_INVALID;
+    }
+
+    return purc_variant_container_clone_recursively(v);
+}
+
 static int
 array_append(purc_variant_t dst, purc_variant_t src, bool silently, bool wholly)
 {
     UNUSED_PARAM(silently);
     int ret = -1;
     if (wholly || !pcvariant_is_linear_container(src)) {
-        if (purc_variant_array_append(dst, src)) {
+        purc_variant_t w = prepare_value_for_write(src);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        if (purc_variant_array_append(dst, w)) {
             ret = 0;
         }
+        purc_variant_unref(w);
         goto out;
     }
 
     size_t nr_items = purc_variant_linear_container_get_size(src);
     for (size_t i = 0; i < nr_items; i++) {
         purc_variant_t v = purc_variant_linear_container_get(src, i);
-        if (!purc_variant_array_append(dst, v)) {
+        purc_variant_t w = prepare_value_for_write(v);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        bool ok = purc_variant_array_append(dst, w);
+        purc_variant_unref(w);
+        if (!ok) {
             goto out;
         }
     }
@@ -643,16 +765,27 @@ array_prepend(purc_variant_t dst, purc_variant_t src, bool silently, bool wholly
     UNUSED_PARAM(silently);
     int ret = -1;
     if (wholly || !pcvariant_is_linear_container(src)) {
-        if (purc_variant_array_prepend(dst, src)) {
+        purc_variant_t w = prepare_value_for_write(src);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        if (purc_variant_array_prepend(dst, w)) {
             ret = 0;
         }
+        purc_variant_unref(w);
         goto out;
     }
 
     size_t nr_items = purc_variant_linear_container_get_size(src);
     for (size_t i = nr_items; i > 0; i--) {
         purc_variant_t v = purc_variant_linear_container_get(src, i - 1);
-        if (!purc_variant_array_prepend(dst, v)) {
+        purc_variant_t w = prepare_value_for_write(v);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        bool ok = purc_variant_array_prepend(dst, w);
+        purc_variant_unref(w);
+        if (!ok) {
             goto out;
         }
     }
@@ -669,16 +802,27 @@ array_insert_before(purc_variant_t dst, int idx, purc_variant_t src,
     UNUSED_PARAM(silently);
     int ret = -1;
     if (wholly || !pcvariant_is_linear_container(src)) {
-        if (purc_variant_array_insert_before(dst, idx, src)) {
+        purc_variant_t w = prepare_value_for_write(src);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        if (purc_variant_array_insert_before(dst, idx, w)) {
             ret = 0;
         }
+        purc_variant_unref(w);
         goto out;
     }
 
     size_t nr_items = purc_variant_linear_container_get_size(src);
     for (size_t i = nr_items; i > 0; i--) {
         purc_variant_t v = purc_variant_linear_container_get(src, i - 1);
-        if (!purc_variant_array_insert_before(dst, idx, v)) {
+        purc_variant_t w = prepare_value_for_write(v);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        bool ok = purc_variant_array_insert_before(dst, idx, w);
+        purc_variant_unref(w);
+        if (!ok) {
             goto out;
         }
     }
@@ -695,16 +839,27 @@ array_insert_after(purc_variant_t dst, int idx, purc_variant_t src,
     UNUSED_PARAM(silently);
     int ret = -1;
     if (wholly || !pcvariant_is_linear_container(src)) {
-        if (purc_variant_array_insert_after(dst, idx, src)) {
+        purc_variant_t w = prepare_value_for_write(src);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        if (purc_variant_array_insert_after(dst, idx, w)) {
             ret = 0;
         }
+        purc_variant_unref(w);
         goto out;
     }
 
     size_t nr_items = purc_variant_linear_container_get_size(src);
     for (size_t i = nr_items; i > 0; i--) {
         purc_variant_t v = purc_variant_linear_container_get(src, i - 1);
-        if (!purc_variant_array_insert_after(dst, idx, v)) {
+        purc_variant_t w = prepare_value_for_write(v);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        bool ok = purc_variant_array_insert_after(dst, idx, w);
+        purc_variant_unref(w);
+        if (!ok) {
             goto out;
         }
     }
@@ -742,15 +897,46 @@ update_variant_array(purc_variant_t dst, purc_variant_t src,
                 break;
             }
 
-            bool ok = purc_variant_array_set(dst, idx, v);
+            purc_variant_t w = prepare_value_for_write(v);
+            if (w == PURC_VARIANT_INVALID) {
+                purc_variant_unref(v);
+                break;
+            }
+            bool ok = purc_variant_array_set(dst, idx, w);
+            purc_variant_unref(w);
             purc_variant_unref(v);
 
             if (ok) {
                 ret = 0;
             }
         }
-        else if (pcvariant_container_displace(dst, src, silently)) {
-            ret = 0;
+        else {
+            if (!pcvariant_array_clear(dst, silently)) {
+                break;
+            }
+            if (!pcvariant_is_linear_container(src)) {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                break;
+            }
+            size_t nr_items = purc_variant_linear_container_get_size(src);
+            bool ok_all = true;
+            for (size_t i = 0; i < nr_items; i++) {
+                purc_variant_t v = purc_variant_linear_container_get(src, i);
+                purc_variant_t w = prepare_value_for_write(v);
+                if (w == PURC_VARIANT_INVALID) {
+                    ok_all = false;
+                    break;
+                }
+                bool ok = purc_variant_array_append(dst, w);
+                purc_variant_unref(w);
+                if (!ok) {
+                    ok_all = false;
+                    break;
+                }
+            }
+            if (ok_all) {
+                ret = 0;
+            }
         }
         break;
 
@@ -838,18 +1024,27 @@ set_add(purc_variant_t dst, purc_variant_t src, bool silently, bool wholly)
     UNUSED_PARAM(silently);
     int ret = -1;
     if (wholly || !pcvariant_is_linear_container(src)) {
-        if (-1 != purc_variant_set_add(dst, src,
-                        PCVRNT_CR_METHOD_OVERWRITE)) {
+        purc_variant_t w = prepare_value_for_write(src);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        if (-1 != purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE)) {
             ret = 0;
         }
+        purc_variant_unref(w);
         goto out;
     }
 
     size_t nr_items = purc_variant_linear_container_get_size(src);
     for (size_t i = 0; i < nr_items; i++) {
         purc_variant_t v = purc_variant_linear_container_get(src, i);
-        if (-1 == purc_variant_set_add(dst, v,
-                        PCVRNT_CR_METHOD_OVERWRITE)) {
+        purc_variant_t w = prepare_value_for_write(v);
+        if (w == PURC_VARIANT_INVALID) {
+            goto out;
+        }
+        ssize_t r = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE);
+        purc_variant_unref(w);
+        if (r == -1) {
             goto out;
         }
     }
@@ -917,15 +1112,55 @@ update_variant_set(purc_variant_t dst, purc_variant_t src,
                 break;
             }
 
-            bool ok = purc_variant_set_set_by_index(dst, idx, v);
+            purc_variant_t w = prepare_value_for_write(v);
+            if (w == PURC_VARIANT_INVALID) {
+                purc_variant_unref(v);
+                break;
+            }
+            bool ok = purc_variant_set_set_by_index(dst, idx, w);
+            purc_variant_unref(w);
             purc_variant_unref(v);
 
             if (ok) {
                 ret = 0;
             }
         }
-        else if (pcvariant_container_displace(dst, src, silently)){
-            ret = 0;
+        else {
+            if (!pcvariant_set_clear(dst, silently)) {
+                break;
+            }
+            if (purc_variant_is_object(src)) {
+                purc_variant_t w = prepare_value_for_write(src);
+                if (w == PURC_VARIANT_INVALID) {
+                    break;
+                }
+                ssize_t r = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE);
+                purc_variant_unref(w);
+                if (r != -1) {
+                    ret = 0;
+                }
+            }
+            else if (pcvariant_is_linear_container(src)) {
+                size_t nr_items = purc_variant_linear_container_get_size(src);
+                for (size_t i = 0; i < nr_items; i++) {
+                    purc_variant_t v = purc_variant_linear_container_get(src, i);
+                    purc_variant_t w = prepare_value_for_write(v);
+                    if (w == PURC_VARIANT_INVALID) {
+                        break;
+                    }
+                    ssize_t r = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE);
+                    purc_variant_unref(w);
+                    if (r == -1) {
+                        break;
+                    }
+                }
+                if (purc_get_last_error() == PURC_ERROR_OK) {
+                    ret = 0;
+                }
+            }
+            else {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+            }
         }
         break;
 
@@ -964,8 +1199,24 @@ update_variant_set(purc_variant_t dst, purc_variant_t src,
                 purc_set_error(PURC_ERROR_INVALID_VALUE);
                 break;
             }
-            if (-1 != purc_variant_set_unite(dst, src,
-                        PCVRNT_CR_METHOD_OVERWRITE)) {
+            if (!pcvariant_is_linear_container(src)) {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                break;
+            }
+            size_t nr_items = purc_variant_linear_container_get_size(src);
+            for (size_t i = 0; i < nr_items; i++) {
+                purc_variant_t v = purc_variant_linear_container_get(src, i);
+                purc_variant_t w = prepare_value_for_write(v);
+                if (w == PURC_VARIANT_INVALID) {
+                    break;
+                }
+                ssize_t r = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE);
+                purc_variant_unref(w);
+                if (r == -1) {
+                    break;
+                }
+            }
+            if (purc_get_last_error() == PURC_ERROR_OK) {
                 ret = 0;
             }
         }
@@ -1001,7 +1252,33 @@ update_variant_set(purc_variant_t dst, purc_variant_t src,
                 purc_set_error(PURC_ERROR_INVALID_VALUE);
                 break;
             }
-            if (-1 != purc_variant_set_xor(dst, src)) {
+            if (!pcvariant_is_linear_container(src)) {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                break;
+            }
+            size_t nr_items = purc_variant_linear_container_get_size(src);
+            for (size_t i = 0; i < nr_items; i++) {
+                purc_variant_t v = purc_variant_linear_container_get(src, i);
+                if (!v) {
+                    continue;
+                }
+                ssize_t r = purc_variant_set_remove(dst, v, PCVRNT_NR_METHOD_IGNORE);
+                if (r == 0) {
+                    purc_variant_t w = prepare_value_for_write(v);
+                    if (w == PURC_VARIANT_INVALID) {
+                        break;
+                    }
+                    ssize_t ar = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_COMPLAIN);
+                    purc_variant_unref(w);
+                    if (ar == -1) {
+                        break;
+                    }
+                }
+                else if (r == -1) {
+                    break;
+                }
+            }
+            if (purc_get_last_error() == PURC_ERROR_OK) {
                 ret = 0;
             }
         }
@@ -1013,9 +1290,48 @@ update_variant_set(purc_variant_t dst, purc_variant_t src,
                 purc_set_error(PURC_ERROR_INVALID_VALUE);
                 break;
             }
-            if (-1 == purc_variant_set_overwrite(dst, src,
-                        PCVRNT_NR_METHOD_IGNORE)) {
+            if (purc_variant_is_object(src)) {
+                purc_variant_t vf = pcvariant_set_find(dst, src);
+                if (vf != PURC_VARIANT_INVALID) {
+                    purc_variant_t w = prepare_value_for_write(src);
+                    if (w == PURC_VARIANT_INVALID) {
+                        break;
+                    }
+                    ssize_t r = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE);
+                    purc_variant_unref(w);
+                    if (r == -1) {
+                        break;
+                    }
+                }
                 ret = 0;
+            }
+            else if (pcvariant_is_linear_container(src)) {
+                size_t nr_items = purc_variant_linear_container_get_size(src);
+                for (size_t i = 0; i < nr_items; i++) {
+                    purc_variant_t v = purc_variant_linear_container_get(src, i);
+                    if (!v) {
+                        continue;
+                    }
+                    purc_variant_t vf = pcvariant_set_find(dst, v);
+                    if (vf == PURC_VARIANT_INVALID) {
+                        continue;
+                    }
+                    purc_variant_t w = prepare_value_for_write(v);
+                    if (w == PURC_VARIANT_INVALID) {
+                        break;
+                    }
+                    ssize_t r = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE);
+                    purc_variant_unref(w);
+                    if (r == -1) {
+                        break;
+                    }
+                }
+                if (purc_get_last_error() == PURC_ERROR_OK) {
+                    ret = 0;
+                }
+            }
+            else {
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
             }
         }
         break;
@@ -1055,7 +1371,13 @@ update_variant_tuple(purc_variant_t dst, purc_variant_t src,
                 break;
             }
 
-            bool ok = purc_variant_tuple_set(dst, idx, v);
+            purc_variant_t w = prepare_value_for_write(v);
+            if (w == PURC_VARIANT_INVALID) {
+                purc_variant_unref(v);
+                break;
+            }
+            bool ok = purc_variant_tuple_set(dst, idx, w);
+            purc_variant_unref(w);
             purc_variant_unref(v);
 
             if (ok) {
@@ -2571,4 +2893,3 @@ struct pcintr_element_ops* pcintr_get_update_ops(void)
 {
     return &ops;
 }
-

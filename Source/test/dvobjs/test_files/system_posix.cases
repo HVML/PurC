@@ -424,15 +424,15 @@ negative:
     InvalidValue
 
 negative:
-    $SYS.openpty('default', 'inherit', null)
+    $SYS.openpty('default', 'default', null)
     WrongDataType
 
 negative:
-    $SYS.openpty('default', 'inherit', {foo:100, bar:50})
+    $SYS.openpty('default', 'default', {foo:100, bar:50})
     InvalidValue
 
 positive:
-    $DATA.type($SYS.openpty('default', 'inherit', {col:80, row:24}))
+    $DATA.type($SYS.openpty('default', 'default', {col:80, row:24}))
     'tuple'
 
 negative:
@@ -458,4 +458,3 @@ positive:
 positive:
     $DATA.type($SYS.socketpair('unix'))
     'tuple'
-
