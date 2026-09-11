@@ -35,10 +35,9 @@ ai-review:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         paths:
-          - Source/**/**/*
+          - Source/**/*
           - CMakeLists.txt
           - .gitlab-ci.yml
-        compare_to: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME'
       when: on_success
     - when: never
   variables:
