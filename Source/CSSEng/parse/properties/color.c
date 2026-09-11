@@ -13,6 +13,8 @@
 #include "bytecode/opcodes.h"
 #include "parse/properties/properties.h"
 #include "parse/properties/utils.h"
+#include "utils/utils.h"
+#include "csseng-fpmath.h"
 
 /**
  * Parse rgb() / rgba() color function
@@ -26,6 +28,8 @@ css_error css__color_parse_rgb(const parserutils_vector *vector,
 	int ctx = 0;
 	const css_token *token;
 	uint8_t r = 0, g = 0, b = 0, a = 255;
+	css_fixed num;
+	size_t consumed;
 	
 	/* Expect rgb( or rgba( */
 	token = parserutils_vector_peek(vector, ctx);
@@ -44,17 +48,19 @@ css_error css__color_parse_rgb(const parserutils_vector *vector,
 	
 	if (token->type == CSS_TOKEN_NUMBER) {
 		/* 0-255 value */
-		r = token->idata ? *((uint8_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, true, &consumed);
+		r = (uint8_t)FIXTOINT(num);
 	} else if (token->type == CSS_TOKEN_PERCENTAGE) {
 		/* Percentage value */
-		int32_t pct = token->idata ? *((int32_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, false, &consumed);
+		int32_t pct = FIXTOINT(num);
 		r = (uint8_t)(pct * 255 / 100);
 	}
 	parserutils_vector_iterate(vector, &ctx);
 	
 	/* Check for comma or space separator */
 	token = parserutils_vector_peek(vector, ctx);
-	if (token != NULL && token->type == CSS_TOKEN_DELIM &&
+	if (token != NULL && token->type == CSS_TOKEN_CHAR &&
 	    token->data.len == 1 && token->data.data[0] == ',') {
 		parserutils_vector_iterate(vector, &ctx);
 	}
@@ -66,16 +72,18 @@ css_error css__color_parse_rgb(const parserutils_vector *vector,
 	}
 	
 	if (token->type == CSS_TOKEN_NUMBER) {
-		g = token->idata ? *((uint8_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, true, &consumed);
+		g = (uint8_t)FIXTOINT(num);
 	} else if (token->type == CSS_TOKEN_PERCENTAGE) {
-		int32_t pct = token->idata ? *((int32_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, false, &consumed);
+		int32_t pct = FIXTOINT(num);
 		g = (uint8_t)(pct * 255 / 100);
 	}
 	parserutils_vector_iterate(vector, &ctx);
 	
 	/* Check for comma or space separator */
 	token = parserutils_vector_peek(vector, ctx);
-	if (token != NULL && token->type == CSS_TOKEN_DELIM &&
+	if (token != NULL && token->type == CSS_TOKEN_CHAR &&
 	    token->data.len == 1 && token->data.data[0] == ',') {
 		parserutils_vector_iterate(vector, &ctx);
 	}
@@ -87,9 +95,11 @@ css_error css__color_parse_rgb(const parserutils_vector *vector,
 	}
 	
 	if (token->type == CSS_TOKEN_NUMBER) {
-		b = token->idata ? *((uint8_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, true, &consumed);
+		b = (uint8_t)FIXTOINT(num);
 	} else if (token->type == CSS_TOKEN_PERCENTAGE) {
-		int32_t pct = token->idata ? *((int32_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, false, &consumed);
+		int32_t pct = FIXTOINT(num);
 		b = (uint8_t)(pct * 255 / 100);
 	}
 	parserutils_vector_iterate(vector, &ctx);
@@ -97,12 +107,12 @@ css_error css__color_parse_rgb(const parserutils_vector *vector,
 	/* Check for alpha value */
 	token = parserutils_vector_peek(vector, ctx);
 	if (token != NULL) {
-		if (token->type == CSS_TOKEN_DELIM &&
+		if (token->type == CSS_TOKEN_CHAR &&
 		    token->data.len == 1 && token->data.data[0] == '/') {
 			/* Modern syntax with / separator */
 			parserutils_vector_iterate(vector, &ctx);
 			token = parserutils_vector_peek(vector, ctx);
-		} else if (token->type == CSS_TOKEN_DELIM &&
+		} else if (token->type == CSS_TOKEN_CHAR &&
 		           token->data.len == 1 && token->data.data[0] == ',') {
 			/* Legacy syntax with comma */
 			parserutils_vector_iterate(vector, &ctx);
@@ -111,11 +121,12 @@ css_error css__color_parse_rgb(const parserutils_vector *vector,
 		
 		if (token != NULL && token->type == CSS_TOKEN_NUMBER) {
 			/* Alpha value 0-1 */
-			double alpha = token->idata ? *((double*)token->idata) : 1.0;
-			a = (uint8_t)(alpha * 255);
+			num = css__number_from_lwc_string(token->idata, false, &consumed);
+			a = (uint8_t)(FIXTOINT(num) * 255);
 			parserutils_vector_iterate(vector, &ctx);
 		} else if (token != NULL && token->type == CSS_TOKEN_PERCENTAGE) {
-			int32_t pct = token->idata ? *((int32_t*)token->idata) : 0;
+			num = css__number_from_lwc_string(token->idata, false, &consumed);
+			int32_t pct = FIXTOINT(num);
 			a = (uint8_t)(pct * 255 / 100);
 			parserutils_vector_iterate(vector, &ctx);
 		}
@@ -123,7 +134,8 @@ css_error css__color_parse_rgb(const parserutils_vector *vector,
 	
 	/* Expect closing paren */
 	token = parserutils_vector_peek(vector, ctx);
-	if (token == NULL || token->type != CSS_TOKEN_RIGHT_PAREN) {
+	if (token == NULL || token->type != CSS_TOKEN_CHAR ||
+		token->data.len != 1 || token->data.data[0] != ')') {
 		return CSS_INVALID;
 	}
 	
@@ -148,6 +160,8 @@ css_error css__color_parse_hsl(const parserutils_vector *vector,
 	int32_t h = 0;
 	int32_t s = 0, l = 0;
 	uint8_t a = 255;
+	css_fixed num;
+	size_t consumed;
 	
 	/* Expect hsl( or hsla( */
 	token = parserutils_vector_peek(vector, ctx);
@@ -165,16 +179,18 @@ css_error css__color_parse_hsl(const parserutils_vector *vector,
 	}
 	
 	if (token->type == CSS_TOKEN_NUMBER) {
-		h = token->idata ? *((int32_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, true, &consumed);
+		h = FIXTOINT(num);
 	} else if (token->type == CSS_TOKEN_DIMENSION) {
 		/* Angle with unit (deg, rad, grad, turn) */
-		h = token->idata ? *((int32_t*)token->idata) : 0;
+		num = css__number_from_lwc_string(token->idata, true, &consumed);
+		h = FIXTOINT(num);
 	}
 	parserutils_vector_iterate(vector, &ctx);
 	
 	/* Check for comma or space separator */
 	token = parserutils_vector_peek(vector, ctx);
-	if (token != NULL && token->type == CSS_TOKEN_DELIM &&
+	if (token != NULL && token->type == CSS_TOKEN_CHAR &&
 	    token->data.len == 1 && token->data.data[0] == ',') {
 		parserutils_vector_iterate(vector, &ctx);
 	}
@@ -184,12 +200,13 @@ css_error css__color_parse_hsl(const parserutils_vector *vector,
 	if (token == NULL || token->type != CSS_TOKEN_PERCENTAGE) {
 		return CSS_INVALID;
 	}
-	s = token->idata ? *((int32_t*)token->idata) : 0;
+	num = css__number_from_lwc_string(token->idata, false, &consumed);
+	s = FIXTOINT(num);
 	parserutils_vector_iterate(vector, &ctx);
 	
 	/* Check for comma or space separator */
 	token = parserutils_vector_peek(vector, ctx);
-	if (token != NULL && token->type == CSS_TOKEN_DELIM &&
+	if (token != NULL && token->type == CSS_TOKEN_CHAR &&
 	    token->data.len == 1 && token->data.data[0] == ',') {
 		parserutils_vector_iterate(vector, &ctx);
 	}
@@ -199,36 +216,38 @@ css_error css__color_parse_hsl(const parserutils_vector *vector,
 	if (token == NULL || token->type != CSS_TOKEN_PERCENTAGE) {
 		return CSS_INVALID;
 	}
-	l = token->idata ? *((int32_t*)token->idata) : 0;
+	num = css__number_from_lwc_string(token->idata, false, &consumed);
+	l = FIXTOINT(num);
 	parserutils_vector_iterate(vector, &ctx);
 	
 	/* Check for alpha value */
 	token = parserutils_vector_peek(vector, ctx);
 	if (token != NULL) {
-		if (token->type == CSS_TOKEN_DELIM &&
+		if (token->type == CSS_TOKEN_CHAR &&
 		    token->data.len == 1 && token->data.data[0] == '/') {
 			parserutils_vector_iterate(vector, &ctx);
 			token = parserutils_vector_peek(vector, ctx);
-		} else if (token->type == CSS_TOKEN_DELIM &&
+		} else if (token->type == CSS_TOKEN_CHAR &&
 		           token->data.len == 1 && token->data.data[0] == ',') {
 			parserutils_vector_iterate(vector, &ctx);
 			token = parserutils_vector_peek(vector, ctx);
 		}
 		
 		if (token != NULL && token->type == CSS_TOKEN_PERCENTAGE) {
-			int32_t pct = token->idata ? *((int32_t*)token->idata) : 0;
+			num = css__number_from_lwc_string(token->idata, false, &consumed);
+			int32_t pct = FIXTOINT(num);
 			a = (uint8_t)(pct * 255 / 100);
 			parserutils_vector_iterate(vector, &ctx);
 		} else if (token != NULL && token->type == CSS_TOKEN_NUMBER) {
-			double alpha = token->idata ? *((double*)token->idata) : 1.0;
-			a = (uint8_t)(alpha * 255);
+			num = css__number_from_lwc_string(token->idata, false, &consumed);
+			a = (uint8_t)(FIXTOINT(num) * 255);
 			parserutils_vector_iterate(vector, &ctx);
 		}
 	}
 	
 	/* Expect closing paren */
 	token = parserutils_vector_peek(vector, ctx);
-	if (token == NULL || token->type != CSS_TOKEN_RIGHT_PAREN) {
+	if (token == NULL || token->type != CSS_TOKEN_CHAR) {
 		return CSS_INVALID;
 	}
 	
@@ -268,7 +287,7 @@ css_error css__color_parse_color_mix(const parserutils_vector *vector,
 	
 	/* Skip comma */
 	token = parserutils_vector_peek(vector, ctx);
-	if (token != NULL && token->type == CSS_TOKEN_DELIM &&
+	if (token != NULL && token->type == CSS_TOKEN_CHAR &&
 	    token->data.len == 1 && token->data.data[0] == ',') {
 		parserutils_vector_iterate(vector, &ctx);
 	}
@@ -278,7 +297,7 @@ css_error css__color_parse_color_mix(const parserutils_vector *vector,
 	
 	/* Skip to closing paren */
 	while ((token = parserutils_vector_peek(vector, ctx)) != NULL) {
-		if (token->type == CSS_TOKEN_RIGHT_PAREN) {
+		if (token->type == CSS_TOKEN_CHAR) {
 			break;
 		}
 		parserutils_vector_iterate(vector, &ctx);
@@ -344,7 +363,7 @@ css_error css__parse_color_value(css_language *c,
 		
 		/* Consume function tokens */
 		while ((token = parserutils_vector_peek(vector, *ctx)) != NULL) {
-			if (token->type == CSS_TOKEN_RIGHT_PAREN) {
+			if (token->type == CSS_TOKEN_CHAR) {
 				parserutils_vector_iterate(vector, *ctx);
 				break;
 			}

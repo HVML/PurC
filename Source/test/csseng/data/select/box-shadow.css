@@ -1,0 +1,45 @@
+/* CSS3.0 Box-Shadow Cascade Test Cases */
+
+/* Test 1: Inheritance - child should inherit box-shadow from parent */
+.parent-inherit { box-shadow: 10px 10px 5px #888; }
+.child-inherit { /* should inherit */ }
+
+/* Test 2: Cascade - later definition overrides earlier */
+.test-cascade { box-shadow: 5px 5px 3px #444; }
+.test-cascade { box-shadow: 10px 10px 5px #888; }
+
+/* Test 3: Specificity - ID > Class > Element */
+#specific-id { box-shadow: 20px 20px 10px #f00; }
+.specific-class { box-shadow: 15px 15px 7px #0f0; }
+div.specific-class { box-shadow: 10px 10px 5px #00f; }
+
+/* Test 4: !important overrides normal rules */
+.test-important { box-shadow: 5px 5px 3px #444 !important; }
+.test-important { box-shadow: 10px 10px 5px #888; }
+
+/* Test 5: Multiple shadows cascade */
+.test-multi-cascade { box-shadow: 5px 5px 3px #444, 2px 2px 1px #222; }
+.test-multi-cascade { box-shadow: 10px 10px 5px #888, 5px 5px 3px #444; }
+
+/* Test 6: Inline style (highest priority) - tested in C code */
+/* .test-inline { box-shadow: 5px 5px 3px #444; } */
+
+/* Test 7: Media query override */
+.test-media { box-shadow: 5px 5px 3px #444; }
+@media (min-width: 600px) {
+    .test-media { box-shadow: 10px 10px 5px #888; }
+}
+
+/* Test 8: Complex selector specificity */
+div#id1.class1.class2 { box-shadow: 30px 30px 15px #f0f; }
+div#id1.class1 { box-shadow: 25px 25px 12px #0ff; }
+div#id1 { box-shadow: 20px 20px 10px #f00; }
+#id1 { box-shadow: 15px 15px 7px #0f0; }
+
+/* Test 9: Child selector specificity */
+.parent > .child { box-shadow: 10px 10px 5px #888; }
+.parent .child { box-shadow: 5px 5px 3px #444; }
+
+/* Test 10: Pseudo-class specificity */
+.test-pseudo:hover { box-shadow: 15px 15px 7px #0f0; }
+.test-pseudo { box-shadow: 10px 10px 5px #888; }

@@ -46,6 +46,7 @@
  *	  we're somewhat more clever when it comes to having support for
  *	  restarting mid-escape sequence. Currently, we rewind back to the
  *	  start of the sequence and process the whole thing again.
+ *    test for ai-review
  */
 
 enum {
@@ -636,6 +637,15 @@ css_error CDCOrIdentOrFunctionOrNPD(css_lexer *lexer, css_token **token)
 			APPEND(lexer, cptr, clen);
 
 			t->type = CSS_TOKEN_CDC;
+		} else if (c == '-' || startNMChar(c) || c == '\\') {
+			/* CSS3 custom property: "--" followed by ident chars => IDENT
+			 * e.g. --my-var, --color, -- (empty custom prop name) */
+			if (c != '\\') {
+				APPEND(lexer, cptr, clen);
+			}
+			lexer->state = sIDENT;
+			lexer->substate = 0;
+			return IdentOrFunction(lexer, token);
 		} else {
 			/* Remove the '-' we read above */
 			lexer->bytesReadForToken -= 1;

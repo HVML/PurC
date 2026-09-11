@@ -109,7 +109,7 @@ css_error css__parse_background_position(css_language *c,
 					token->type == CSS_TOKEN_NUMBER ||
 					token->type == CSS_TOKEN_PERCENTAGE) {
 				error = css__parse_unit_specifier(c, vector, ctx,
-						UNIT_PX, &length[i], &unit[i]);
+						UNIT_PX, &length[i], &unit[i], NULL);
 				if (error != CSS_OK) {
 					*ctx = orig_ctx;
 					return error;

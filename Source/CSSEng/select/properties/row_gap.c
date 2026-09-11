@@ -19,7 +19,7 @@ uint8_t get_row_gap(const css_computed_style *style, css_fixed *length, css_unit
 css_error css__cascade_row_gap(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_normal(opv, style, state, set_row_gap);
+	return css__cascade_length_normal(opv, style, state, set_row_gap, get_row_gap);
 }
 
 css_error css__set_row_gap_from_hint(const css_hint *hint,
@@ -43,9 +43,7 @@ css_error css__compose_row_gap(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_row_gap(child, &length, &unit);
 
-	if (type == CSS_ROW_GAP_INHERIT) {
-		type = get_row_gap(parent, &length, &unit);
-	}
+	/* row-gap is non-inherited: do NOT fall back to parent */
 
 	return set_row_gap(result, type, length, unit);
 }

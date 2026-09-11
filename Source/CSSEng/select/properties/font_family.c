@@ -108,21 +108,23 @@ css_error css__cascade_font_family(uint32_t opv, css_style *style,
 			css_hint hint;
 			css_error error;
 
-			error = state->handler->ua_default_for_property(
-					state->pw, CSS_PROP_FONT_FAMILY, &hint);
-			if (error == CSS_OK) {
-				lwc_string **item;
+			if (state->handler != NULL) {
+				error = state->handler->ua_default_for_property(
+						state->pw, CSS_PROP_FONT_FAMILY, &hint);
+				if (error == CSS_OK) {
+					lwc_string **item;
 
-				value = hint.status;
+					value = hint.status;
 
-				for (item = hint.data.strings;
-						item != NULL && (*item) != NULL;
-						item++) {
-					lwc_string_unref(*item);
-				}
+					for (item = hint.data.strings;
+							item != NULL && (*item) != NULL;
+							item++) {
+						lwc_string_unref(*item);
+					}
 
-				if (hint.data.strings != NULL) {
-					free(hint.data.strings);
+					if (hint.data.strings != NULL) {
+						free(hint.data.strings);
+					}
 				}
 			}
 
@@ -174,10 +176,17 @@ css_error css__initial_font_family(css_select_state *state)
 	css_hint hint;
 	css_error error;
 
-	error = state->handler->ua_default_for_property(state->pw,
-			CSS_PROP_FONT_FAMILY, &hint);
-	if (error != CSS_OK)
-		return error;
+	memset(&hint, 0, sizeof(css_hint));
+
+	if (state->handler != NULL) {
+		error = state->handler->ua_default_for_property(state->pw,
+				CSS_PROP_FONT_FAMILY, &hint);
+		if (error != CSS_OK)
+			return error;
+	} else {
+		hint.data.strings = NULL;
+		hint.status = CSS_FONT_FAMILY_SANS_SERIF;
+	}
 
 	return css__set_font_family_from_hint(&hint, state->computed);
 }
@@ -220,4 +229,3 @@ css_error css__compose_font_family(const css_computed_style *parent,
 
 	return CSS_OK;
 }
-

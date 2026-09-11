@@ -931,7 +931,8 @@ css_error css__parse_hash_colour(lwc_string *data, uint32_t *result)
 css_error css__parse_unit_specifier(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		uint32_t default_unit,
-		css_fixed *length, uint32_t *unit)
+		css_fixed *length, uint32_t *unit,
+		css_style *result)
 {
 	int orig_ctx = *ctx;
 	const css_token *token;
@@ -940,6 +941,32 @@ css_error css__parse_unit_specifier(css_language *c,
 	css_error error;
 
 	consumeWhitespace(vector, ctx);
+
+        token = parserutils_vector_peek(vector, *ctx);
+        if (token == NULL) {
+                *ctx = orig_ctx;
+                return CSS_INVALID;
+        }
+
+        /* Check for calc() / min() / max() / clamp() function */
+        if (token->type == CSS_TOKEN_FUNCTION && result != NULL) {
+                css_calc_node *calc_expr = NULL;
+                error = css__parse_calc_function(c, vector, ctx, &calc_expr);
+                if (error == CSS_OK && calc_expr != NULL) {
+                        /* Store the calc expression tree in the style */
+                        *length = css__stylesheet_style_store_calc(result, calc_expr);
+                        /* Write the *internal* bytecode unit (UNIT_CALC), not
+                         * the public CSS_UNIT_CALC: the cascade maps bytecode
+                         * units to public units via css__to_css_unit(). Using
+                         * the public value here made that mapping fall through
+                         * to CSS_UNIT_PX, so the calc tree was never
+                         * transferred to the computed style. */
+                        *unit = UNIT_CALC;
+                        return CSS_OK;
+                }
+                *ctx = orig_ctx;
+                return CSS_INVALID;
+        }
 
 	token = parserutils_vector_iterate(vector, ctx);
 	if (token == NULL || (token->type != CSS_TOKEN_DIMENSION &&

@@ -30,45 +30,16 @@
 #include <errno.h>
 #include <time.h>
 #include <locale.h>
+#include <string.h>
 #include <limits.h>
 #include <unistd.h>
 #include <sys/time.h>
+#include <sys/utsname.h>
 
 #include <gtest/gtest.h>
 
 extern void get_variant_total_info (size_t *mem, size_t *value, size_t *resv);
 #define MAX_PARAM_NR    20
-
-static void
-_trim_tail_spaces(char *dest, size_t n)
-{
-    while (n>1) {
-        if (!isspace(dest[n-1]))
-            break;
-        dest[--n] = '\0';
-    }
-}
-
-static size_t
-_fetch_cmd_output(const char *cmd, char *dest, size_t sz)
-{
-    FILE *fin = NULL;
-    size_t n = 0;
-
-    fin = popen(cmd, "r");
-    if (!fin)
-        return 0;
-
-    n = fread(dest, 1, sz - 1, fin);
-    dest[n] = '\0';
-
-    if (pclose(fin)) {
-        return 0;
-    }
-
-    _trim_tail_spaces(dest, n);
-    return n;
-}
 
 TEST(dvobjs, basic)
 {
@@ -230,10 +201,100 @@ purc_variant_t get_system_uname(purc_variant_t dvobj, const char* name)
     (void)dvobj;
 
     if (name) {
-        size_t n = _fetch_cmd_output(name, result, sizeof(result));
-        if (n == 0) {
+        struct utsname uts = {};
+        if (uname(&uts) < 0) {
             return purc_variant_make_undefined();
         }
+
+        size_t pos = 0;
+        result[0] = '\0';
+
+        char *tmp = strdup(name);
+        if (!tmp) {
+            return purc_variant_make_undefined();
+        }
+
+        const char *delims = " \t\r\n";
+        char *saveptr = NULL;
+        char *tok = strtok_r(tmp, delims, &saveptr);
+        if (!tok) {
+            free(tmp);
+            return purc_variant_make_undefined();
+        }
+
+        if (strcmp(tok, "uname") != 0 && strstr(tok, "uname") == NULL) {
+            free(tmp);
+            return purc_variant_make_undefined();
+        }
+
+        bool has_opt = false;
+        while ((tok = strtok_r(NULL, delims, &saveptr)) != NULL) {
+            if (tok[0] != '-') {
+                free(tmp);
+                return purc_variant_make_undefined();
+            }
+            if (tok[1] == '\0') {
+                free(tmp);
+                return purc_variant_make_undefined();
+            }
+
+            has_opt = true;
+            for (size_t i = 1; tok[i] != '\0'; i++) {
+                const char *part = NULL;
+                switch (tok[i]) {
+                case 's':
+                    part = uts.sysname;
+                    break;
+                case 'n':
+                    part = uts.nodename;
+                    break;
+                case 'r':
+                    part = uts.release;
+                    break;
+                case 'v':
+                    part = uts.version;
+                    break;
+                case 'm':
+                    part = uts.machine;
+                    break;
+#if OS(LINUX)
+                case 'o':
+                    part = "GNU/Linux";
+                    break;
+#endif
+                default:
+                    free(tmp);
+                    return purc_variant_make_undefined();
+                }
+
+                if (!part) {
+                    free(tmp);
+                    return purc_variant_make_undefined();
+                }
+
+                int written = snprintf(result + pos, sizeof(result) - pos, "%s ", part);
+                if (written <= 0 || (size_t)written >= sizeof(result) - pos) {
+                    free(tmp);
+                    return purc_variant_make_undefined();
+                }
+                pos += (size_t)written;
+            }
+        }
+
+        free(tmp);
+
+        if (!has_opt) {
+            return purc_variant_make_string(uts.sysname, true);
+        }
+
+        if (pos > 0 && result[pos - 1] == ' ') {
+            result[pos - 1] = '\0';
+        }
+
+        if (result[0] == '\0') {
+            return purc_variant_make_undefined();
+        }
+
         return purc_variant_make_string(result, true);
     }
 
@@ -1457,4 +1518,3 @@ TEST(dvobjs, env)
     purc_variant_unref(sys);
     purc_cleanup();
 }
-

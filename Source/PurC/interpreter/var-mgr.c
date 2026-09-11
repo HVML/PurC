@@ -17,7 +17,6 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU Lesser General Public License for more details.
- *
  * You should have received a copy of the GNU Lesser General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
@@ -486,7 +485,7 @@ out:
 
 static purc_variant_t
 _find_named_root(purc_coroutine_t cor, struct pcintr_stack_frame *frame,
-        const char* name)
+        const char* name, pcvarmgr_t* mgr)
 {
     (void)frame;
     purc_variant_t v = PURC_VARIANT_INVALID;
@@ -495,6 +494,9 @@ _find_named_root(purc_coroutine_t cor, struct pcintr_stack_frame *frame,
         struct pcvdom_element *p = pcvdom_document_get_root(cor->vdom);
         if (p) {
             v = pcintr_get_scope_variable(cor, p, name);
+            if (v && mgr) {
+                *mgr = pcintr_get_scope_variables(cor, p);
+            }
         }
     }
 
@@ -551,7 +553,8 @@ find_inst_var(const char *name)
 }
 
 static purc_variant_t
-_find_named_temp_var(struct pcintr_stack_frame *frame, const char *name)
+_find_named_temp_var(struct pcintr_stack_frame *frame, const char *name,
+        struct pcintr_stack_frame **owner)
 {
     struct pcintr_stack_frame *p = frame;
 
@@ -576,12 +579,36 @@ again:
         if (v == PURC_VARIANT_INVALID)
             break;
 
+        if (owner) {
+            *owner = p;
+        }
         return v;
     } while (0);
 
     p = pcintr_stack_frame_get_parent(p);
 
     goto again;
+}
+
+static int
+_update_named_temp_var(struct pcintr_stack_frame *frame, const char *name,
+        purc_variant_t value)
+{
+    purc_variant_t vars = pcintr_get_user_var(frame);
+    if (!purc_variant_is_object(vars)) {
+        purc_set_error_with_info(PURC_ERROR_INTERNAL_FAILURE,
+                "temporary variable on stack frame is not object");
+        return -1;
+    }
+
+    purc_variant_t key = purc_variant_make_string(name, true);
+    if (key == PURC_VARIANT_INVALID) {
+        return -1;
+    }
+
+    bool ok = purc_variant_object_set(vars, key, value);
+    purc_variant_unref(key);
+    return ok ? 0 : -1;
 }
 
 purc_variant_t
@@ -596,7 +623,7 @@ pcintr_find_named_var(pcintr_stack_t stack, const char* name)
     PC_ASSERT(frame);
 
     purc_variant_t v;
-    v = _find_named_temp_var(frame, name);
+    v = _find_named_temp_var(frame, name, NULL);
     if (v) {
         purc_clr_error();
         return v;
@@ -608,7 +635,7 @@ pcintr_find_named_var(pcintr_stack_t stack, const char* name)
         return v;
     }
 
-    v = _find_named_root(stack->co, frame, name);
+    v = _find_named_root(stack->co, frame, name, NULL);
     if (v) {
         purc_clr_error();
         return v;
@@ -628,6 +655,61 @@ pcintr_find_named_var(pcintr_stack_t stack, const char* name)
 
     purc_set_error_with_info(PCVRNT_ERROR_NOT_FOUND, ERROR_NOT_FOUND_FORMAT, name);
     return PURC_VARIANT_INVALID;
+}
+
+int
+pcintr_update_existing_named_var(pcintr_stack_t stack, const char* name,
+        purc_variant_t value)
+{
+    if (!stack || !name || value == PURC_VARIANT_INVALID) {
+        purc_set_error(PURC_ERROR_ARGUMENT_MISSED);
+        return -1;
+    }
+
+    struct pcintr_stack_frame *frame = pcintr_stack_get_bottom_frame(stack);
+    PC_ASSERT(frame);
+
+    /* Resolve the persistent declaration before inspecting frame user data.
+     * Event frames can contain a transient value with the same name; assigning
+     * that copy would make the update disappear when the handler returns. */
+    pcvarmgr_t mgr = NULL;
+    purc_variant_t v = _find_named_scope_var(stack->co, frame, name, &mgr);
+    if (v && mgr) {
+        purc_clr_error();
+        return pcvarmgr_add(mgr, name, value) ? 0 : -1;
+    }
+
+    mgr = NULL;
+    v = _find_named_root(stack->co, frame, name, &mgr);
+    if (v && mgr) {
+        purc_clr_error();
+        return pcvarmgr_add(mgr, name, value) ? 0 : -1;
+    }
+
+    v = find_cor_level_var(stack->co, name);
+    if (v) {
+        purc_clr_error();
+        mgr = pcintr_get_coroutine_variables(stack->co);
+        return pcvarmgr_add(mgr, name, value) ? 0 : -1;
+    }
+
+    v = find_inst_var(name);
+    if (v) {
+        purc_clr_error();
+        mgr = pcinst_get_variables();
+        return pcvarmgr_add(mgr, name, value) ? 0 : -1;
+    }
+
+    struct pcintr_stack_frame *owner = NULL;
+    v = _find_named_temp_var(frame, name, &owner);
+    if (v) {
+        purc_clr_error();
+        return _update_named_temp_var(owner, name, value);
+    }
+
+    purc_set_error_with_info(PCVRNT_ERROR_NOT_FOUND, ERROR_NOT_FOUND_FORMAT,
+            name);
+    return -1;
 }
 
 enum purc_symbol_var _to_symbol(char symbol)
@@ -1176,4 +1258,3 @@ pcintr_is_named_var_for_event(purc_variant_t val)
 
     return true;
 }
-

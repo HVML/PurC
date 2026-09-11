@@ -90,9 +90,16 @@ int main(void)
         css_unit h_unit, v_unit, blur_unit;
         css_color color;
 
-        uint8_t shadow_type = css_computed_text_shadow(
-                style->styles[CSS_PSEUDO_ELEMENT_NONE],
-                &h, &h_unit, &v, &v_unit, &blur, &blur_unit, &color);
+        const css_computed_text_shadow_list *shadows = css_computed_text_shadows(
+                style->styles[CSS_PSEUDO_ELEMENT_NONE]);
+        uint8_t shadow_type = CSS_TEXT_SHADOW_NONE;
+        h = v = blur = 0; h_unit = v_unit = blur_unit = CSS_UNIT_PX; color = 0;
+        if (shadows && shadows->count) {
+            const css_computed_text_shadow_item *it = &shadows->items[0];
+            shadow_type = it->type; h = it->offset_x; h_unit = it->offset_x_unit;
+            v = it->offset_y; v_unit = it->offset_y_unit;
+            blur = it->blur; blur_unit = it->blur_unit; color = it->color;
+        }
 
         HL_LOGW("text_shadow type=0x%x\n", shadow_type);
         HL_LOGW("text_shadow h=%d|h_unit=%d\n", h, h_unit);
@@ -145,4 +152,3 @@ int main(void)
 
     return 0;
 }
-

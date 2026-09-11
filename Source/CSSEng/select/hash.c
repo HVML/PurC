@@ -76,9 +76,11 @@ static css_error _iterate_universal(
 
 
 /* No bytecode if rule body is empty or wholly invalid --
- * Only interested in rules with bytecode */
+ * Only interested in rules with bytecode, custom properties, or var refs */
 #define RULE_HAS_BYTECODE(r) \
-	(((css_rule_selector *)(r->sel->rule))->style != NULL)
+	(((css_rule_selector *)(r->sel->rule))->style != NULL || \
+	 ((css_rule_selector *)(r->sel->rule))->custom_property_count > 0 || \
+	 ((css_rule_selector *)(r->sel->rule))->var_ref_count > 0)
 
 
 /**

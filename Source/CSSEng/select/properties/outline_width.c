@@ -17,7 +17,7 @@
 css_error css__cascade_outline_width(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_border_width(opv, style, state, set_outline_width);
+	return css__cascade_border_width(opv, style, state, set_outline_width, get_outline_width);
 }
 
 css_error css__set_outline_width_from_hint(const css_hint *hint,

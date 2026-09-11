@@ -1817,7 +1817,7 @@ static void dtmr_border_properties(foil_layout_ctxt *ctxt, foil_rdrbox *box)
 
     if (box->bt || box->bl) {
         v = css_computed_border_top_left_radius(box->computed_style, &length,
-                &unit);
+                &unit, NULL, NULL);
         if (v == CSS_BORDER_TOP_LEFT_RADIUS_SET) {
             box->border_top_left_radius = 1;
         }
@@ -1825,7 +1825,7 @@ static void dtmr_border_properties(foil_layout_ctxt *ctxt, foil_rdrbox *box)
 
     if (box->bt || box->br) {
         v = css_computed_border_top_right_radius(box->computed_style, &length,
-                &unit);
+                &unit, NULL, NULL);
         if (v == CSS_BORDER_TOP_RIGHT_RADIUS_SET) {
             box->border_top_right_radius = 1;
         }
@@ -1833,7 +1833,7 @@ static void dtmr_border_properties(foil_layout_ctxt *ctxt, foil_rdrbox *box)
 
     if (box->bb || box->bl) {
         v = css_computed_border_bottom_left_radius(box->computed_style, &length,
-                &unit);
+                &unit, NULL, NULL);
         if (v == CSS_BORDER_BOTTOM_LEFT_RADIUS_SET) {
             box->border_bottom_left_radius = 1;
         }
@@ -1841,7 +1841,7 @@ static void dtmr_border_properties(foil_layout_ctxt *ctxt, foil_rdrbox *box)
 
     if (box->bb || box->br) {
         v = css_computed_border_bottom_right_radius(box->computed_style, &length,
-                &unit);
+                &unit, NULL, NULL);
         if (v == CSS_BORDER_TOP_RIGHT_RADIUS_SET) {
             box->border_bottom_right_radius = 1;
         }
@@ -3024,4 +3024,3 @@ void foil_rdrbox_lay_abs_in_container(foil_layout_ctxt *ctxt,
     free(name);
 #endif
 }
-

@@ -17,7 +17,7 @@
 css_error css__cascade_letter_spacing(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_normal(opv, style, state, set_letter_spacing);
+	return css__cascade_length_normal(opv, style, state, set_letter_spacing, get_letter_spacing);
 }
 
 css_error css__set_letter_spacing_from_hint(const css_hint *hint,

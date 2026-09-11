@@ -17,7 +17,7 @@
 css_error css__cascade_min_height(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_min_height);
+	return css__cascade_length_auto(opv, style, state, set_min_height, get_min_height);
 }
 
 css_error css__set_min_height_from_hint(const css_hint *hint,
@@ -41,9 +41,7 @@ css_error css__compose_min_height(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_min_height(child, &length, &unit);
 
-	if (type == CSS_MIN_HEIGHT_INHERIT) {
-		type = get_min_height(parent, &length, &unit);
-	}
+	/* min-height is non-inherited: do NOT fall back to parent */
 
 	return set_min_height(result, type, length, unit);
 }

@@ -18,7 +18,7 @@
 css_error css__cascade_stroke_width(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_stroke_width);
+	return css__cascade_length_auto(opv, style, state, set_stroke_width, get_stroke_width);
 }
 
 css_error css__set_stroke_width_from_hint(const css_hint *hint,

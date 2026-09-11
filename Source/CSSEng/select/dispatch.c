@@ -763,5 +763,45 @@ struct prop_table prop_dispatch[CSS_N_PROPERTIES] = {
         PROPERTY_FUNCS(grid_area),
         0,
     },
+    {
+        PROPERTY_FUNCS(box_shadow),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(background_clip),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(background_origin),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(border_image_source),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(border_image_slice),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(border_image_width),
+        0,
+    },
+    {
+        PROPERTY_FUNCS(border_image_outset),
+        0,
+    },
+	{
+		PROPERTY_FUNCS(border_image_repeat),
+		0,
+	},
+	{
+		PROPERTY_FUNCS(aspect_ratio),
+		0,
+	},
+	{
+		PROPERTY_FUNCS(transform_origin),
+		0,
+	},
 
 };

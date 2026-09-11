@@ -7,6 +7,8 @@
 
 #include <assert.h>
 #include <string.h>
+#include <strings.h>
+#include <stdlib.h>
 
 #include "parser-utils/stack.h"
 
@@ -24,10 +26,291 @@
 #include "utils/parserutilserror.h"
 #include "utils/utils.h"
 
+#include "csseng-properties.h"
+
+/**
+ * Mapping from propstrings enum index (ALIGN_CONTENT, ALIGN_ITEMS, ...)
+ * to css_properties_e (CSS_PROP_ALIGN_CONTENT, CSS_PROP_ALIGN_ITEMS, ...).
+ *
+ * Index into this array: i - FIRST_PROP (where i is from the propstrings enum).
+ * Shorthand properties that have no CSS_PROP_* equivalent map to CSS_N_PROPERTIES.
+ */
+static const uint16_t propstring_to_css_prop[] = {
+	/*   0 */ CSS_PROP_ALIGN_CONTENT,           /* ALIGN_CONTENT */
+	/*   1 */ CSS_PROP_ALIGN_ITEMS,             /* ALIGN_ITEMS */
+	/*   2 */ CSS_PROP_ALIGN_SELF,              /* ALIGN_SELF */
+	/*   3 */ CSS_PROP_ASPECT_RATIO,            /* ASPECT_RATIO */
+	/*   3 */ CSS_PROP_AZIMUTH,                 /* AZIMUTH */
+	/*   4 */ CSS_SHORTHAND_BACKGROUND,           /* BACKGROUND (shorthand) */
+	/*   5 */ CSS_PROP_BACKGROUND_ATTACHMENT,    /* BACKGROUND_ATTACHMENT */
+	/*   6 */ CSS_PROP_BACKGROUND_CLIP,          /* BACKGROUND_CLIP */
+	/*   7 */ CSS_PROP_BACKGROUND_COLOR,         /* BACKGROUND_COLOR */
+	/*   8 */ CSS_PROP_BACKGROUND_IMAGE,         /* BACKGROUND_IMAGE */
+	/*   9 */ CSS_PROP_BACKGROUND_ORIGIN,        /* BACKGROUND_ORIGIN */
+	/*  10 */ CSS_PROP_BACKGROUND_POSITION,      /* BACKGROUND_POSITION */
+	/*  11 */ CSS_PROP_BACKGROUND_REPEAT,        /* BACKGROUND_REPEAT */
+	/*  12 */ CSS_SHORTHAND_BORDER,               /* BORDER (shorthand) */
+	/*  13 */ CSS_SHORTHAND_BORDER_BOTTOM,       /* BORDER_BOTTOM (shorthand) */
+	/*  14 */ CSS_PROP_BORDER_BOTTOM_COLOR,      /* BORDER_BOTTOM_COLOR */
+	/*  15 */ CSS_PROP_BORDER_BOTTOM_STYLE,      /* BORDER_BOTTOM_STYLE */
+	/*  16 */ CSS_PROP_BORDER_BOTTOM_WIDTH,      /* BORDER_BOTTOM_WIDTH */
+	/*  17 */ CSS_SHORTHAND_BORDER_IMAGE,        /* BORDER_IMAGE (shorthand) */
+	/*  18 */ CSS_PROP_BORDER_IMAGE_SOURCE,      /* BORDER_IMAGE_SOURCE */
+	/*  19 */ CSS_PROP_BORDER_IMAGE_SLICE,       /* BORDER_IMAGE_SLICE */
+	/*  20 */ CSS_PROP_BORDER_IMAGE_WIDTH,       /* BORDER_IMAGE_WIDTH */
+	/*  21 */ CSS_PROP_BORDER_IMAGE_OUTSET,      /* BORDER_IMAGE_OUTSET */
+	/*  22 */ CSS_PROP_BORDER_IMAGE_REPEAT,      /* BORDER_IMAGE_REPEAT */
+	/*  23 */ CSS_SHORTHAND_BORDER_RADIUS,       /* BORDER_RADIUS (shorthand) */
+	/*  24 */ CSS_PROP_BORDER_COLLAPSE,          /* BORDER_COLLAPSE */
+	/*  25 */ CSS_SHORTHAND_BORDER_COLOR,        /* BORDER_COLOR (shorthand) */
+	/*  26 */ CSS_SHORTHAND_BORDER_LEFT,         /* BORDER_LEFT (shorthand) */
+	/*  27 */ CSS_PROP_BORDER_LEFT_COLOR,        /* BORDER_LEFT_COLOR */
+	/*  28 */ CSS_PROP_BORDER_LEFT_STYLE,        /* BORDER_LEFT_STYLE */
+	/*  29 */ CSS_PROP_BORDER_LEFT_WIDTH,        /* BORDER_LEFT_WIDTH */
+	/*  30 */ CSS_SHORTHAND_BORDER_RIGHT,        /* BORDER_RIGHT (shorthand) */
+	/*  31 */ CSS_PROP_BORDER_RIGHT_COLOR,       /* BORDER_RIGHT_COLOR */
+	/*  32 */ CSS_PROP_BORDER_RIGHT_STYLE,       /* BORDER_RIGHT_STYLE */
+	/*  33 */ CSS_PROP_BORDER_RIGHT_WIDTH,       /* BORDER_RIGHT_WIDTH */
+	/*  34 */ CSS_PROP_BORDER_SPACING,           /* BORDER_SPACING */
+	/*  35 */ CSS_SHORTHAND_BORDER_STYLE,        /* BORDER_STYLE (shorthand) */
+	/*  36 */ CSS_SHORTHAND_BORDER_TOP,          /* BORDER_TOP (shorthand) */
+	/*  37 */ CSS_PROP_BORDER_TOP_COLOR,         /* BORDER_TOP_COLOR */
+	/*  38 */ CSS_PROP_BORDER_TOP_STYLE,         /* BORDER_TOP_STYLE */
+	/*  39 */ CSS_PROP_BORDER_TOP_WIDTH,         /* BORDER_TOP_WIDTH */
+	/*  40 */ CSS_SHORTHAND_BORDER_WIDTH,        /* BORDER_WIDTH (shorthand) */
+	/*  41 */ CSS_PROP_BOTTOM,                   /* BOTTOM */
+	/*  42 */ CSS_PROP_BOX_SIZING,              /* BOX_SIZING */
+	/*  43 */ CSS_PROP_BREAK_AFTER,              /* BREAK_AFTER */
+	/*  44 */ CSS_PROP_BREAK_BEFORE,             /* BREAK_BEFORE */
+	/*  45 */ CSS_PROP_BREAK_INSIDE,             /* BREAK_INSIDE */
+	/*  46 */ CSS_PROP_CAPTION_SIDE,             /* CAPTION_SIDE */
+	/*  47 */ CSS_PROP_CLEAR,                    /* CLEAR */
+	/*  48 */ CSS_PROP_CLIP,                     /* CLIP */
+	/*  49 */ CSS_PROP_COLOR,                    /* COLOR */
+	/*  50 */ CSS_SHORTHAND_COLUMNS,             /* COLUMNS (shorthand) */
+	/*  51 */ CSS_PROP_COLUMN_COUNT,             /* COLUMN_COUNT */
+	/*  52 */ CSS_PROP_COLUMN_FILL,              /* COLUMN_FILL */
+	/*  53 */ CSS_PROP_COLUMN_GAP,               /* COLUMN_GAP */
+	/*  54 */ CSS_SHORTHAND_COLUMN_RULE,         /* COLUMN_RULE (shorthand) */
+	/*  55 */ CSS_PROP_COLUMN_RULE_COLOR,        /* COLUMN_RULE_COLOR */
+	/*  56 */ CSS_PROP_COLUMN_RULE_STYLE,        /* COLUMN_RULE_STYLE */
+	/*  57 */ CSS_PROP_COLUMN_RULE_WIDTH,        /* COLUMN_RULE_WIDTH */
+	/*  58 */ CSS_PROP_COLUMN_SPAN,              /* COLUMN_SPAN */
+	/*  59 */ CSS_PROP_COLUMN_WIDTH,             /* COLUMN_WIDTH */
+	/*  60 */ CSS_PROP_CONTENT,                  /* CONTENT */
+	/*  61 */ CSS_PROP_COUNTER_INCREMENT,        /* COUNTER_INCREMENT */
+	/*  62 */ CSS_PROP_COUNTER_RESET,            /* COUNTER_RESET */
+	/*  63 */ CSS_SHORTHAND_CUE,                 /* CUE (shorthand) */
+	/*  64 */ CSS_PROP_CUE_AFTER,                /* CUE_AFTER */
+	/*  65 */ CSS_PROP_CUE_BEFORE,               /* CUE_BEFORE */
+	/*  66 */ CSS_PROP_CURSOR,                   /* CURSOR */
+	/*  67 */ CSS_PROP_DIRECTION,                /* DIRECTION */
+	/*  68 */ CSS_PROP_DISPLAY,                  /* DISPLAY */
+	/*  69 */ CSS_PROP_ELEVATION,                /* ELEVATION */
+	/*  70 */ CSS_PROP_EMPTY_CELLS,              /* EMPTY_CELLS */
+	/*  71 */ CSS_SHORTHAND_FLEX,                /* FLEX (shorthand) */
+	/*  72 */ CSS_PROP_FLEX_BASIS,               /* FLEX_BASIS */
+	/*  73 */ CSS_PROP_FLEX_DIRECTION,           /* FLEX_DIRECTION */
+	/*  74 */ CSS_SHORTHAND_FLEX_FLOW,           /* FLEX_FLOW (shorthand) */
+	/*  75 */ CSS_PROP_FLEX_GROW,                /* FLEX_GROW */
+	/*  76 */ CSS_PROP_FLEX_SHRINK,              /* FLEX_SHRINK */
+	/*  77 */ CSS_PROP_FLEX_WRAP,                /* FLEX_WRAP */
+	/*  78 */ CSS_PROP_FLOAT,                    /* LIBCSS_FLOAT */
+	/*  79 */ CSS_SHORTHAND_FONT,                /* FONT (shorthand) */
+	/*  80 */ CSS_PROP_FONT_FAMILY,              /* FONT_FAMILY */
+	/*  81 */ CSS_PROP_FONT_SIZE,                /* FONT_SIZE */
+	/*  82 */ CSS_PROP_FONT_STYLE,               /* FONT_STYLE */
+	/*  83 */ CSS_PROP_FONT_VARIANT,             /* FONT_VARIANT */
+	/*  84 */ CSS_PROP_FONT_WEIGHT,              /* FONT_WEIGHT */
+	/*  85 */ CSS_PROP_HEIGHT,                   /* HEIGHT */
+	/*  86 */ CSS_SHORTHAND_INSET,               /* INSET_PROPERTY (shorthand) */
+	/*  87 */ CSS_PROP_JUSTIFY_CONTENT,          /* JUSTIFY_CONTENT */
+	/*  87 */ CSS_PROP_LEFT,                     /* LEFT */
+	/*  88 */ CSS_PROP_LETTER_SPACING,           /* LETTER_SPACING */
+	/*  89 */ CSS_PROP_LINE_HEIGHT,              /* LINE_HEIGHT */
+	/*  90 */ CSS_SHORTHAND_LIST_STYLE,          /* LIST_STYLE (shorthand) */
+	/*  91 */ CSS_PROP_LIST_STYLE_IMAGE,         /* LIST_STYLE_IMAGE */
+	/*  92 */ CSS_PROP_LIST_STYLE_POSITION,      /* LIST_STYLE_POSITION */
+	/*  93 */ CSS_PROP_LIST_STYLE_TYPE,          /* LIST_STYLE_TYPE */
+	/*  94 */ CSS_SHORTHAND_MARGIN,              /* MARGIN (shorthand) */
+	/*  95 */ CSS_PROP_MARGIN_BOTTOM,            /* MARGIN_BOTTOM */
+	/*  96 */ CSS_PROP_MARGIN_LEFT,              /* MARGIN_LEFT */
+	/*  97 */ CSS_PROP_MARGIN_RIGHT,             /* MARGIN_RIGHT */
+	/*  98 */ CSS_PROP_MARGIN_TOP,               /* MARGIN_TOP */
+	/*  99 */ CSS_PROP_MAX_HEIGHT,               /* MAX_HEIGHT */
+	/* 100 */ CSS_PROP_MAX_WIDTH,                /* MAX_WIDTH */
+	/* 101 */ CSS_PROP_MIN_HEIGHT,               /* MIN_HEIGHT */
+	/* 102 */ CSS_PROP_MIN_WIDTH,                /* MIN_WIDTH */
+	/* 103 */ CSS_PROP_OPACITY,                  /* OPACITY */
+	/* 104 */ CSS_PROP_ORDER,                    /* ORDER */
+	/* 105 */ CSS_PROP_ORPHANS,                  /* ORPHANS */
+	/* 106 */ CSS_SHORTHAND_OUTLINE,             /* OUTLINE (shorthand) */
+	/* 107 */ CSS_PROP_OUTLINE_COLOR,            /* OUTLINE_COLOR */
+	/* 108 */ CSS_PROP_OUTLINE_STYLE,            /* OUTLINE_STYLE */
+	/* 109 */ CSS_PROP_OUTLINE_WIDTH,            /* OUTLINE_WIDTH */
+	/* 110 */ CSS_SHORTHAND_OVERFLOW,            /* OVERFLOW (shorthand) */
+	/* 111 */ CSS_PROP_OVERFLOW_X,               /* OVERFLOW_X */
+	/* 112 */ CSS_PROP_OVERFLOW_Y,               /* OVERFLOW_Y */
+	/* 113 */ CSS_SHORTHAND_PADDING,             /* PADDING (shorthand) */
+	/* 114 */ CSS_PROP_PADDING_BOTTOM,           /* PADDING_BOTTOM */
+	/* 115 */ CSS_PROP_PADDING_LEFT,             /* PADDING_LEFT */
+	/* 116 */ CSS_PROP_PADDING_RIGHT,            /* PADDING_RIGHT */
+	/* 117 */ CSS_PROP_PADDING_TOP,              /* PADDING_TOP */
+	/* 118 */ CSS_PROP_PAGE_BREAK_AFTER,         /* PAGE_BREAK_AFTER */
+	/* 119 */ CSS_PROP_PAGE_BREAK_BEFORE,        /* PAGE_BREAK_BEFORE */
+	/* 120 */ CSS_PROP_PAGE_BREAK_INSIDE,        /* PAGE_BREAK_INSIDE */
+	/* 121 */ CSS_SHORTHAND_PAUSE,               /* PAUSE (shorthand) */
+	/* 122 */ CSS_PROP_PAUSE_AFTER,              /* PAUSE_AFTER */
+	/* 123 */ CSS_PROP_PAUSE_BEFORE,             /* PAUSE_BEFORE */
+	/* 124 */ CSS_PROP_PITCH_RANGE,              /* PITCH_RANGE */
+	/* 125 */ CSS_PROP_PITCH,                    /* PITCH */
+	/* 126 */ CSS_PROP_PLAY_DURING,              /* PLAY_DURING */
+	/* 127 */ CSS_PROP_POSITION,                 /* POSITION */
+	/* 128 */ CSS_PROP_QUOTES,                   /* QUOTES */
+	/* 129 */ CSS_PROP_RICHNESS,                 /* RICHNESS */
+	/* 130 */ CSS_PROP_RIGHT,                    /* RIGHT */
+	/* 131 */ CSS_PROP_SPEAK_HEADER,             /* SPEAK_HEADER */
+	/* 132 */ CSS_PROP_SPEAK_NUMERAL,            /* SPEAK_NUMERAL */
+	/* 133 */ CSS_PROP_SPEAK_PUNCTUATION,        /* SPEAK_PUNCTUATION */
+	/* 134 */ CSS_PROP_SPEAK,                    /* SPEAK */
+	/* 135 */ CSS_PROP_SPEECH_RATE,              /* SPEECH_RATE */
+	/* 136 */ CSS_PROP_STRESS,                   /* STRESS */
+	/* 137 */ CSS_PROP_TABLE_LAYOUT,             /* TABLE_LAYOUT */
+	/* 138 */ CSS_PROP_TEXT_ALIGN,               /* TEXT_ALIGN */
+	/* 139 */ CSS_PROP_TEXT_DECORATION,          /* TEXT_DECORATION */
+	/* 140 */ CSS_PROP_TEXT_INDENT,              /* TEXT_INDENT */
+	/* 141 */ CSS_PROP_TEXT_TRANSFORM,           /* TEXT_TRANSFORM */
+	/* 142 */ CSS_PROP_TOP,                      /* TOP */
+	/* 143 */ CSS_PROP_UNICODE_BIDI,             /* UNICODE_BIDI */
+	/* 144 */ CSS_PROP_VERTICAL_ALIGN,           /* VERTICAL_ALIGN */
+	/* 145 */ CSS_PROP_VISIBILITY,               /* VISIBILITY */
+	/* 146 */ CSS_PROP_VOICE_FAMILY,             /* VOICE_FAMILY */
+	/* 147 */ CSS_PROP_VOLUME,                   /* VOLUME */
+	/* 148 */ CSS_PROP_WHITE_SPACE,              /* WHITE_SPACE */
+	/* 149 */ CSS_PROP_WIDOWS,                   /* WIDOWS */
+	/* 150 */ CSS_PROP_WIDTH,                    /* WIDTH */
+	/* 151 */ CSS_PROP_WORD_SPACING,             /* WORD_SPACING */
+	/* 152 */ CSS_PROP_WRITING_MODE,             /* WRITING_MODE */
+	/* 153 */ CSS_PROP_Z_INDEX,                  /* Z_INDEX */
+	/* 154 */ CSS_PROP_GRID_TEMPLATE_COLUMNS,    /* GRID_TEMPLATE_COLUMNS */
+	/* 155 */ CSS_PROP_GRID_TEMPLATE_ROWS,       /* GRID_TEMPLATE_ROWS */
+	/* 156 */ CSS_PROP_GRID_COLUMN_START,        /* GRID_COLUMN_START */
+	/* 157 */ CSS_PROP_GRID_COLUMN_END,          /* GRID_COLUMN_END */
+	/* 158 */ CSS_PROP_GRID_ROW_START,           /* GRID_ROW_START */
+	/* 159 */ CSS_PROP_GRID_ROW_END,             /* GRID_ROW_END */
+	/* 160 */ CSS_PROP_BORDER_TOP_LEFT_RADIUS,   /* BORDER_TOP_LEFT_RADIUS */
+	/* 161 */ CSS_PROP_BORDER_TOP_RIGHT_RADIUS,  /* BORDER_TOP_RIGHT_RADIUS */
+	/* 162 */ CSS_PROP_BORDER_BOTTOM_LEFT_RADIUS, /* BORDER_BOTTOM_LEFT_RADIUS */
+	/* 163 */ CSS_PROP_BORDER_BOTTOM_RIGHT_RADIUS, /* BORDER_BOTTOM_RIGHT_RADIUS */
+	/* 164 */ CSS_PROP_TEXT_ALIGN_LAST,          /* TEXT_ALIGN_LAST */
+	/* 165 */ CSS_PROP_TEXT_JUSTIFY,             /* TEXT_JUSTIFY */
+	/* 166 */ CSS_PROP_TEXT_OVERFLOW,            /* TEXT_OVERFLOW */
+	/* 167 */ CSS_PROP_TEXT_SHADOW,              /* TEXT_SHADOW */
+	/* 168 */ CSS_PROP_WORD_BREAK,               /* WORD_BREAK */
+	/* 169 */ CSS_PROP_WORD_WRAP,                /* WORD_WRAP */
+	/* 170 */ CSS_PROP_BASELINE_SHIFT,           /* BASELINE_SHIFT */
+	/* 171 */ CSS_PROP_CLIP_PATH,                /* CLIP_PATH */
+	/* 172 */ CSS_PROP_CLIP_RULE,                /* CLIP_RULE */
+	/* 173 */ CSS_PROP_COMP_OP,                  /* COMP_OP */
+	/* 174 */ CSS_PROP_ENABLE_BACKGROUND,        /* ENABLE_BACKGROUND */
+	/* 175 */ CSS_PROP_FILL,                     /* FILL */
+	/* 176 */ CSS_PROP_FILL_OPACITY,             /* FILL_OPACITY */
+	/* 177 */ CSS_PROP_FILL_RULE,                /* FILL_RULE */
+	/* 178 */ CSS_PROP_FILTER,                   /* FILTER */
+	/* 179 */ CSS_PROP_FLOOD_COLOR,              /* FLOOD_COLOR */
+	/* 180 */ CSS_PROP_FLOOD_OPACITY,            /* FLOOD_OPACITY */
+	/* 181 */ CSS_PROP_FONT_STRETCH,             /* FONT_STRETCH */
+	/* 182 */ CSS_PROP_MARKER_START,             /* MARKER_START */
+	/* 183 */ CSS_PROP_MARKER_MID,               /* MARKER_MID */
+	/* 184 */ CSS_PROP_MARKER_END,               /* MARKER_END */
+	/* 185 */ CSS_PROP_MASK,                     /* MASK */
+	/* 186 */ CSS_PROP_SHAPE_RENDERING,          /* SHAPE_RENDERING */
+	/* 187 */ CSS_PROP_STOP_COLOR,               /* STOP_COLOR */
+	/* 188 */ CSS_PROP_STOP_OPACITY,             /* STOP_OPACITY */
+	/* 189 */ CSS_PROP_STROKE,                   /* STROKE */
+	/* 190 */ CSS_PROP_STROKE_WIDTH,             /* STROKE_WIDTH */
+	/* 191 */ CSS_PROP_STROKE_OPACITY,           /* STROKE_OPACITY */
+	/* 192 */ CSS_PROP_STROKE_DASHARRAY,         /* STROKE_DASHARRAY */
+	/* 193 */ CSS_PROP_STROKE_DASHOFFSET,        /* STROKE_DASHOFFSET */
+	/* 194 */ CSS_PROP_STROKE_LINECAP,           /* STROKE_LINECAP */
+	/* 195 */ CSS_PROP_STROKE_LINEJOIN,          /* STROKE_LINEJOIN */
+	/* 196 */ CSS_PROP_STROKE_MITERLIMIT,        /* STROKE_MITERLIMIT */
+	/* 197 */ CSS_PROP_TEXT_ANCHOR,              /* TEXT_ANCHOR */
+	/* 198 */ CSS_PROP_TEXT_RENDERING,           /* TEXT_RENDERING */
+	/* 199 */ CSS_PROP_TRANSFORM,                /* TRANSFORM */
+	/* 200 */ CSS_PROP_TRANSFORM_ORIGIN,         /* TRANSFORM_ORIGIN */
+	/* 200 */ CSS_PROP_APPEARANCE,               /* APPEARANCE */
+	/* 201 */ CSS_PROP_FOIL_COLOR_INFO,          /* FOIL_COLOR_INFO */
+	/* 202 */ CSS_PROP_FOIL_COLOR_WARNING,       /* FOIL_COLOR_WARNING */
+	/* 203 */ CSS_PROP_FOIL_COLOR_DANGER,        /* FOIL_COLOR_DANGER */
+	/* 204 */ CSS_PROP_FOIL_COLOR_SUCCESS,       /* FOIL_COLOR_SUCCESS */
+	/* 205 */ CSS_PROP_FOIL_COLOR_PRIMARY,       /* FOIL_COLOR_PRIMARY */
+	/* 206 */ CSS_PROP_FOIL_COLOR_SECONDARY,     /* FOIL_COLOR_SECONDARY */
+	/* 207 */ CSS_PROP_FOIL_CANDIDATE_MARKS,     /* FOIL_CANDIDATE_MARKS */
+	/* 208 */ CSS_PROP_BACKGROUND_SIZE,          /* BACKGROUND_SIZE */
+	/* 209 */ CSS_PROP_ROW_GAP,                  /* ROW_GAP */
+	/* 210 */ CSS_SHORTHAND_GAP,                 /* GAP (shorthand) */
+	/* 211 */ CSS_SHORTHAND_GRID_GAP,            /* GRID_GAP (shorthand) */
+	/* 212 */ CSS_PROP_GRID_TEMPLATE_AREAS,      /* GRID_TEMPLATE_AREAS */
+	/* 213 */ CSS_PROP_GRID_AUTO_FLOW,           /* GRID_AUTO_FLOW */
+	/* 214 */ CSS_PROP_GRID_AUTO_ROWS,           /* GRID_AUTO_ROWS */
+	/* 215 */ CSS_PROP_GRID_AUTO_COLUMNS,        /* GRID_AUTO_COLUMNS */
+	/* 216 */ CSS_SHORTHAND_GRID_TEMPLATE,       /* GRID_SHORTHAND (shorthand) */
+	/* 217 */ CSS_PROP_GRID_AREA,                /* GRID_AREA */
+	/* 218 */ CSS_PROP_BOX_SHADOW,               /* BOX_SHADOW */
+	/* 219 */ CSS_N_PROPERTIES,                  /* CUSTOM_PROPERTY (special) */
+	/* 220 */ CSS_N_PROPERTIES,                  /* VAR (special) */
+};
+
 typedef struct context_entry {
 	css_parser_event type;		/**< Type of entry */
 	void *data;			/**< Data for context */
 } context_entry;
+
+static const size_t css__serialized_value_max = 64 * 1024;
+
+static css_error css__ensure_serialized_value_buffer_capacity(char **buf,
+		size_t *cap, size_t len, size_t extra_needed)
+{
+	size_t required;
+	size_t new_cap;
+	char *tmp;
+
+	if (buf == NULL || cap == NULL) {
+		return CSS_BADPARM;
+	}
+
+	if (len > css__serialized_value_max ||
+			extra_needed > css__serialized_value_max - len) {
+		return CSS_NOMEM;
+	}
+
+	required = len + extra_needed;
+	if (required <= *cap) {
+		return CSS_OK;
+	}
+
+	new_cap = (*cap == 0) ? 64 : *cap;
+	while (required > new_cap) {
+		if (new_cap >= css__serialized_value_max) {
+			return CSS_NOMEM;
+		}
+
+		new_cap *= 2;
+		if (new_cap > css__serialized_value_max) {
+			new_cap = css__serialized_value_max;
+		}
+	}
+
+	tmp = realloc(*buf, new_cap);
+	if (tmp == NULL) {
+		return CSS_NOMEM;
+	}
+
+	*buf = tmp;
+	*cap = new_cap;
+	return CSS_OK;
+}
 
 /* Event handlers */
 static css_error language_handle_event(css_parser_event type,
@@ -635,6 +918,47 @@ css_error handleStartAtRule(css_language *c, const parserutils_vector *vector)
 		 * so no need to destroy it */
 
 		c->state = HAD_RULE;
+	} else if (lwc_string_caseless_isequal(atkeyword->idata,
+			c->strings[PROPERTY], &match) == lwc_error_ok &&
+			match) {
+		css_property_def *prop_def;
+		const css_token *token;
+
+		/* any0 = IDENT ws   (the custom property name, e.g. --my-var) */
+		prop_def = calloc(1, sizeof(css_property_def));
+		if (prop_def == NULL)
+			return CSS_NOMEM;
+
+		prop_def->inherits = true; /* default per spec */
+
+		consumeWhitespace(vector, &ctx);
+
+		token = parserutils_vector_iterate(vector, &ctx);
+		if (token == NULL || token->type != CSS_TOKEN_IDENT) {
+			free(prop_def);
+			return CSS_INVALID;
+		}
+		prop_def->name = lwc_string_ref(token->idata);
+
+		error = css__stylesheet_rule_create(c->sheet,
+				CSS_RULE_PROPERTY, &rule);
+		if (error != CSS_OK) {
+			lwc_string_unref(prop_def->name);
+			free(prop_def);
+			return error;
+		}
+
+		((css_rule_property *)rule)->prop_def = prop_def;
+
+		error = css__stylesheet_add_rule(c->sheet, rule, NULL);
+		if (error != CSS_OK) {
+			lwc_string_unref(prop_def->name);
+			free(prop_def);
+			css__stylesheet_rule_destroy(c->sheet, rule);
+			return error;
+		}
+
+		c->state = HAD_RULE;
 	} else {
 		return CSS_INVALID;
 	}
@@ -738,7 +1062,8 @@ css_error handleBlockContent(css_language *c, const parserutils_vector *vector)
 	if (rule == NULL || (rule->type != CSS_RULE_SELECTOR &&
 			rule->type != CSS_RULE_PAGE &&
 			rule->type != CSS_RULE_MEDIA &&
-			rule->type != CSS_RULE_FONT_FACE))
+			rule->type != CSS_RULE_FONT_FACE &&
+			rule->type != CSS_RULE_PROPERTY))
 		return CSS_INVALID;
 
 	if (rule->type == CSS_RULE_MEDIA) {
@@ -807,7 +1132,8 @@ css_error handleDeclaration(css_language *c, const parserutils_vector *vector)
 	rule = entry->data;
 	if (rule == NULL || (rule->type != CSS_RULE_SELECTOR &&
 				rule->type != CSS_RULE_PAGE &&
-				rule->type != CSS_RULE_FONT_FACE))
+				rule->type != CSS_RULE_FONT_FACE &&
+				rule->type != CSS_RULE_PROPERTY))
 		return CSS_INVALID;
 
 	/* Strip any leading whitespace (can happen if in nested block) */
@@ -833,6 +1159,102 @@ css_error handleDeclaration(css_language *c, const parserutils_vector *vector)
 		css_rule_font_face * ff_rule = (css_rule_font_face *) rule;
 		error = css__parse_font_descriptor(
 				c, ident, vector, &ctx, ff_rule);
+	} else if (rule->type == CSS_RULE_PROPERTY) {
+		/* Parse @property descriptors: syntax, inherits, initial-value */
+		css_rule_property *prop_rule = (css_rule_property *) rule;
+		css_property_def *def = prop_rule->prop_def;
+		const char *id = lwc_string_data(ident->idata);
+		size_t id_len = lwc_string_length(ident->idata);
+
+		consumeWhitespace(vector, &ctx);
+
+		if (id_len == 8 && strncasecmp(id, "inherits", 8) == 0) {
+			/* "inherits: true | false" */
+			const css_token *val;
+			val = parserutils_vector_iterate(vector, &ctx);
+			if (val != NULL && val->type == CSS_TOKEN_IDENT) {
+				const char *vd = lwc_string_data(val->idata);
+				size_t vl = lwc_string_length(val->idata);
+				if (vl == 4 &&
+					strncasecmp(vd, "true", 4) == 0) {
+					def->inherits = true;
+				} else if (vl == 5 &&
+					strncasecmp(vd, "false", 5) == 0) {
+					def->inherits = false;
+				} else {
+					return CSS_INVALID;
+				}
+			} else {
+				return CSS_INVALID;
+			}
+			error = CSS_OK;
+		} else if (id_len == 6 &&
+				strncasecmp(id, "syntax", 6) == 0) {
+			/* "syntax: '<type>'" */
+			const css_token *val;
+			val = parserutils_vector_iterate(vector, &ctx);
+			if (val != NULL && val->type == CSS_TOKEN_STRING) {
+				if (def->syntax != NULL)
+					lwc_string_unref(def->syntax);
+				def->syntax = lwc_string_ref(val->idata);
+			} else {
+				return CSS_INVALID;
+			}
+			error = CSS_OK;
+		} else if (id_len == 13 &&
+				strncasecmp(id, "initial-value", 13) == 0) {
+			/* "initial-value: <any>" */
+			const css_token *token;
+			size_t val_len = 0;
+			char *buf = NULL;
+
+			consumeWhitespace(vector, &ctx);
+
+			while ((token = parserutils_vector_peek(vector, ctx))
+					!= NULL) {
+				const char *data = lwc_string_data(
+						token->idata);
+				size_t len = lwc_string_length(
+						token->idata);
+
+				if (token->type == CSS_TOKEN_S) {
+					if (buf == NULL ||
+							buf[val_len - 1] != ' ') {
+						char *tmp = realloc(buf,
+							val_len + 2);
+						if (tmp == NULL) {
+							free(buf);
+							return CSS_NOMEM;
+						}
+						buf = tmp;
+						buf[val_len++] = ' ';
+					}
+				} else {
+					char *tmp = realloc(buf,
+						val_len + len + 1);
+					if (tmp == NULL) {
+						free(buf);
+						return CSS_NOMEM;
+					}
+					buf = tmp;
+					memcpy(buf + val_len, data, len);
+					val_len += len;
+				}
+				parserutils_vector_iterate(vector, &ctx);
+			}
+
+			if (buf != NULL) {
+				buf[val_len] = '\0';
+				if (def->initial_value != NULL)
+					free(def->initial_value);
+				def->initial_value = buf;
+				error = CSS_OK;
+			} else {
+				error = CSS_INVALID;
+			}
+		} else {
+			error = CSS_INVALID;
+		}
 	} else {
 		error = parseProperty(c, ident, vector, &ctx, rule);
 	}
@@ -1314,9 +1736,11 @@ css_error parsePseudo(css_language *c, const parserutils_vector *vector,
 		{ NOT, CSS_SELECTOR_PSEUDO_CLASS },
 
 		{ FIRST_LINE, CSS_SELECTOR_PSEUDO_ELEMENT },
-		{ FIRST_LETTER, CSS_SELECTOR_PSEUDO_ELEMENT },
-		{ BEFORE, CSS_SELECTOR_PSEUDO_ELEMENT },
-		{ AFTER, CSS_SELECTOR_PSEUDO_ELEMENT }
+	{ FIRST_LETTER, CSS_SELECTOR_PSEUDO_ELEMENT },
+	{ BEFORE, CSS_SELECTOR_PSEUDO_ELEMENT },
+	{ AFTER, CSS_SELECTOR_PSEUDO_ELEMENT },
+	{ WEBKIT_SLIDER_RUNNABLE_TRACK, CSS_SELECTOR_PSEUDO_ELEMENT },
+	{ WEBKIT_SLIDER_THUMB, CSS_SELECTOR_PSEUDO_ELEMENT }
 	};
 	css_selector_detail_value detail_value;
 	css_selector_detail_value_type value_type =
@@ -1779,6 +2203,24 @@ css_error parseSelector(css_language *c, const parserutils_vector *vector,
 	return CSS_OK;
 }
 
+/*
+ * Skip tokens until we find a comma (',') or a block boundary ('{' or '}')
+ * or reach the end of the token stream.
+ * Returns true if a comma was found, false otherwise.
+ */
+static bool skip_to_next_comma(const parserutils_vector *vector, int *ctx)
+{
+    const css_token *token;
+    while ((token = parserutils_vector_peek(vector, *ctx)) != NULL) {
+        if (tokenIsChar(token, ',') ||
+                tokenIsChar(token, '{') ||
+                tokenIsChar(token, '}'))
+            return tokenIsChar(token, ',');
+        parserutils_vector_iterate(vector, ctx);
+    }
+    return false;
+}
+
 css_error parseSelectorList(css_language *c, const parserutils_vector *vector,
 		css_rule *rule)
 {
@@ -1786,46 +2228,44 @@ css_error parseSelectorList(css_language *c, const parserutils_vector *vector,
 	const css_token *token = NULL;
 	css_selector *selector = NULL;
 	int ctx = 0;
+	bool has_valid_selector = false;
 
 	/* Strip any leading whitespace (can happen if in nested block) */
 	consumeWhitespace(vector, &ctx);
 
-	/* selector_list   -> selector [ ',' ws selector ]* */
+	/* Parse all selectors: selector [ ',' ws selector ]* */
 
-	error = parseSelector(c, vector, &ctx, &selector);
-	if (error != CSS_OK) {
-		if (selector != NULL)
-			css__stylesheet_selector_destroy(c->sheet, selector);
-		return error;
-	}
+	for (;;) {
+		token = parserutils_vector_peek(vector, ctx);
+		if (token == NULL)
+			break;
 
-	assert(selector != NULL);
-
-	error = css__stylesheet_rule_add_selector(c->sheet, rule, selector);
-	if (error != CSS_OK) {
-		css__stylesheet_selector_destroy(c->sheet, selector);
-		return error;
-	}
-
-	while (parserutils_vector_peek(vector, ctx) != NULL) {
-		token = parserutils_vector_iterate(vector, &ctx);
-		if (tokenIsChar(token, ',') == false)
-			return CSS_INVALID;
-
-		consumeWhitespace(vector, &ctx);
-
-		selector = NULL;
-
-		error = parseSelector(c, vector, &ctx, &selector);
-		if (error != CSS_OK) {
-			if (selector != NULL) {
-				css__stylesheet_selector_destroy(c->sheet,
-						selector);
-			}
-			return error;
+		/* Expect a comma separator before subsequent selectors */
+		if (has_valid_selector) {
+			if (tokenIsChar(token, ',') == false)
+				break;
+			/* Consume the comma */
+			parserutils_vector_iterate(vector, &ctx);
+			consumeWhitespace(vector, &ctx);
 		}
 
-		assert(selector != NULL);
+		selector = NULL;
+		error = parseSelector(c, vector, &ctx, &selector);
+		if (error != CSS_OK) {
+			if (selector != NULL)
+				css__stylesheet_selector_destroy(c->sheet,
+						selector);
+			/* If the selector failed and we already have at
+			 * least one valid selector, try to skip to next
+			 * comma. If the first selector fails and there is
+			 * no comma, the whole list is invalid. */
+			if (skip_to_next_comma(vector, &ctx)) {
+				parserutils_vector_iterate(vector, &ctx);
+				consumeWhitespace(vector, &ctx);
+				continue;
+			}
+			break;
+		}
 
 		error = css__stylesheet_rule_add_selector(c->sheet, rule,
 				selector);
@@ -1833,7 +2273,11 @@ css_error parseSelectorList(css_language *c, const parserutils_vector *vector,
 			css__stylesheet_selector_destroy(c->sheet, selector);
 			return error;
 		}
+		has_valid_selector = true;
 	}
+
+	if (!has_valid_selector)
+		return CSS_INVALID;
 
 	return CSS_OK;
 }
@@ -1852,6 +2296,125 @@ css_error parseProperty(css_language *c, const css_token *property,
 	css_style *style = NULL;
 	const css_token *token;
 
+	const char *propname = lwc_string_data(property->idata);
+	if (propname != NULL && propname[0] == '-' && propname[1] == '-') {
+		char *buf = NULL;
+		size_t buf_len = 0;
+		size_t buf_cap = 0;
+		lwc_string *value = NULL;
+
+		consumeWhitespace(vector, ctx);
+
+		while ((token = parserutils_vector_peek(vector, *ctx)) != NULL) {
+			if (tokenIsChar(token, '!')) {
+				break;
+			}
+
+			if (token->type != CSS_TOKEN_COMMENT) {
+				size_t tlen = token->data.len;
+				bool is_func = (token->type == CSS_TOKEN_FUNCTION);
+				bool is_hash = (token->type == CSS_TOKEN_HASH);
+				bool is_uri = (token->type == CSS_TOKEN_URI);
+				bool is_pct = (token->type == CSS_TOKEN_PERCENTAGE);
+				bool is_ws = (token->type == CSS_TOKEN_S);
+				size_t required_extra;
+				if (is_ws) {
+					tlen = 0;
+				}
+				size_t extra = (is_func ? 1 : 0) + (is_hash ? 1 : 0) +
+						(is_uri ? 7 : 0) + (is_pct ? 1 : 0) + (is_ws ? 1 : 0);
+				if (tlen > 0 || extra > 0) {
+					if (tlen > css__serialized_value_max ||
+							extra + 1 > css__serialized_value_max - tlen) {
+						free(buf);
+						return CSS_NOMEM;
+					}
+					required_extra = tlen + extra + 1;
+					error = css__ensure_serialized_value_buffer_capacity(
+							&buf, &buf_cap, buf_len, required_extra);
+					if (error != CSS_OK) {
+						free(buf);
+						return error;
+					}
+					if (is_hash) {
+						buf[buf_len] = '#';
+						buf_len++;
+					} else if (is_uri) {
+						memcpy(buf + buf_len, "url(\"", 5);
+						buf_len += 5;
+					}
+					if (tlen > 0) {
+						memcpy(buf + buf_len, token->data.data, tlen);
+						buf_len += tlen;
+					}
+					if (is_ws) {
+						buf[buf_len] = ' ';
+						buf_len++;
+					}
+					if (is_func) {
+						buf[buf_len] = '(';
+						buf_len++;
+					} else if (is_uri) {
+						buf[buf_len] = '"';
+						buf_len++;
+						buf[buf_len] = ')';
+						buf_len++;
+					} else if (is_pct) {
+						buf[buf_len] = '%';
+						buf_len++;
+					}
+					buf[buf_len] = '\0';
+				}
+			}
+
+			parserutils_vector_iterate(vector, ctx);
+		}
+
+		size_t start = 0;
+		while (start < buf_len) {
+			char ch = buf[start];
+			if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f') {
+				start++;
+				continue;
+			}
+			break;
+		}
+		size_t end = buf_len;
+		while (end > start) {
+			char ch = buf[end - 1];
+			if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f') {
+				end--;
+				continue;
+			}
+			break;
+		}
+
+		lwc_error lwc_err = lwc_intern_string((buf != NULL) ? (buf + start) : "",
+				(end > start) ? (end - start) : 0, &value);
+		free(buf);
+		if (lwc_err != lwc_error_ok) {
+			return css_error_from_lwc_error(lwc_err);
+		}
+
+		error = css__parse_important(c, vector, ctx, &flags);
+		if (error != CSS_OK) {
+			lwc_string_unref(value);
+			return error;
+		}
+
+		consumeWhitespace(vector, ctx);
+		token = parserutils_vector_iterate(vector, ctx);
+		if (token != NULL) {
+			lwc_string_unref(value);
+			return CSS_INVALID;
+		}
+
+		error = css__stylesheet_rule_append_custom_property(c->sheet, rule,
+				property->idata, value, flags != 0);
+		lwc_string_unref(value);
+		return error;
+	}
+
 	/* Find property index */
 	/** \todo improve on this linear search */
 	for (i = FIRST_PROP; i <= LAST_PROP; i++) {
@@ -1863,6 +2426,155 @@ css_error parseProperty(css_language *c, const css_token *property,
 	}
 	if (i == LAST_PROP + 1)
 		return CSS_INVALID;
+
+	{
+		int var_ctx = *ctx;
+		bool has_var = false;
+
+		while ((token = parserutils_vector_peek(vector, var_ctx)) != NULL) {
+			if (tokenIsChar(token, '!')) {
+				break;
+			}
+			if (token->type == CSS_TOKEN_FUNCTION) {
+				bool match = false;
+				if (lwc_string_caseless_isequal(token->idata,
+						c->strings[VAR], &match) == lwc_error_ok && match) {
+					has_var = true;
+					break;
+				}
+				if (lwc_string_caseless_isequal(token->idata,
+						c->strings[LIBCSS_ENV], &match) == lwc_error_ok && match) {
+					has_var = true;
+					break;
+				}
+			}
+			var_ctx++;
+		}
+
+		if (has_var) {
+			{
+				/* Value contains var() — capture entire value as string */
+				char *buf = NULL;
+				size_t buf_len = 0;
+				size_t buf_cap = 0;
+				lwc_string *value = NULL;
+
+				while ((token = parserutils_vector_peek(vector, *ctx)) != NULL) {
+					if (tokenIsChar(token, '!')) {
+						break;
+					}
+
+					if (token->type != CSS_TOKEN_COMMENT) {
+						size_t tlen = token->data.len;
+						/* FUNCTION tokens don't include '(' in data */
+						bool is_func = (token->type == CSS_TOKEN_FUNCTION);
+						bool is_hash = (token->type == CSS_TOKEN_HASH);
+						bool is_uri = (token->type == CSS_TOKEN_URI);
+						bool is_pct = (token->type == CSS_TOKEN_PERCENTAGE);
+						bool is_ws = (token->type == CSS_TOKEN_S);
+						size_t required_extra;
+						if (is_ws) {
+							tlen = 0;
+						}
+						size_t extra = (is_func ? 1 : 0) + (is_hash ? 1 : 0) +
+								(is_uri ? 7 : 0) + (is_pct ? 1 : 0) + (is_ws ? 1 : 0);
+						if (tlen > 0 || extra > 0) {
+							if (tlen > css__serialized_value_max ||
+									extra + 1 > css__serialized_value_max - tlen) {
+								free(buf);
+								return CSS_NOMEM;
+							}
+							required_extra = tlen + extra + 1;
+							error = css__ensure_serialized_value_buffer_capacity(
+									&buf, &buf_cap, buf_len, required_extra);
+							if (error != CSS_OK) {
+								free(buf);
+								return error;
+							}
+							if (is_hash) {
+								buf[buf_len] = '#';
+								buf_len++;
+							} else if (is_uri) {
+								memcpy(buf + buf_len, "url(\"", 5);
+								buf_len += 5;
+							}
+							if (tlen > 0) {
+								memcpy(buf + buf_len, token->data.data, tlen);
+								buf_len += tlen;
+							}
+							if (is_ws) {
+								buf[buf_len] = ' ';
+								buf_len++;
+							}
+							if (is_func) {
+								buf[buf_len] = '(';
+								buf_len++;
+							} else if (is_uri) {
+								buf[buf_len] = '"';
+								buf_len++;
+								buf[buf_len] = ')';
+								buf_len++;
+							} else if (is_pct) {
+								buf[buf_len] = '%';
+								buf_len++;
+							}
+							buf[buf_len] = '\0';
+						}
+					}
+
+					parserutils_vector_iterate(vector, ctx);
+				}
+
+				/* Trim whitespace */
+				size_t start = 0;
+				while (start < buf_len) {
+					char ch = buf[start];
+					if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f') {
+						start++;
+						continue;
+					}
+					break;
+				}
+				size_t end = buf_len;
+				while (end > start) {
+					char ch = buf[end - 1];
+					if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f') {
+						end--;
+						continue;
+					}
+					break;
+				}
+
+				lwc_error lwc_err = lwc_intern_string(
+						(buf != NULL) ? (buf + start) : "",
+						(end > start) ? (end - start) : 0, &value);
+				free(buf);
+				if (lwc_err != lwc_error_ok) {
+					return css_error_from_lwc_error(lwc_err);
+				}
+
+				/* Parse !important */
+				error = css__parse_important(c, vector, ctx, &flags);
+				if (error != CSS_OK) {
+					lwc_string_unref(value);
+					return error;
+				}
+
+				/* Ensure no trailing tokens */
+				consumeWhitespace(vector, ctx);
+				token = parserutils_vector_iterate(vector, ctx);
+				if (token != NULL) {
+					lwc_string_unref(value);
+					return CSS_INVALID;
+				}
+
+				error = css__stylesheet_rule_append_var_ref(c->sheet, rule,
+						property->idata, value, propstring_to_css_prop[i - FIRST_PROP], flags != 0);
+					lwc_string_unref(value);
+					return error;
+			}
+		}
+	}
 
 	/* Get handler */
 	handler = property_handlers[i - FIRST_PROP];
@@ -1913,4 +2625,3 @@ css_error parseProperty(css_language *c, const css_token *property,
 
 	return CSS_OK;
 }
-

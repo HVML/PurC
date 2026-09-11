@@ -1090,10 +1090,10 @@ node_is_empty(void *pw, void *n, bool *match)
     purc_document_t doc = get_doc(pw);
     pcdoc_element_t ele = n;
 
-    size_t nr_child_elements = 0;
-    pcdoc_element_children_count(doc, ele, &nr_child_elements, NULL, NULL);
+    size_t nr_child_elements = 0, nr_text_nodes = 0;
+    pcdoc_element_children_count(doc, ele, &nr_child_elements, &nr_text_nodes, NULL);
 
-    if (nr_child_elements == 0) {
+    if (nr_child_elements == 0 && nr_text_nodes == 0) {
         *match = true;
     }
     else {

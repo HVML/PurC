@@ -206,8 +206,15 @@ class TestHVMLTag : public testing::TestWithParam<struct TestCase*> {
 protected:
     void SetUp()
     {
-        purc_init_ex(PURC_MODULE_HVML, "cn.fmsoft.hybridos.test",
-            "test_hvml_tag", NULL);
+        setenv(PURC_ENVV_DVOBJS_PATH, SOPATH, 1);
+        setenv(PURC_ENVV_EXECUTOR_PATH, SOPATH, 1);
+
+        purc_instance_extra_info info = {};
+        info.renderer_comm = PURC_RDRCOMM_HEADLESS;
+        info.renderer_uri = "file:///tmp/purc-test_hvml_tag-headless.log";
+        int ret = purc_init_ex(PURC_MODULE_HVML, "cn.fmsoft.hybridos.test",
+            "test_hvml_tag", &info);
+        ASSERT_EQ(ret, PURC_ERROR_OK);
     }
     void TearDown()
     {
@@ -265,8 +272,9 @@ static int my_cond_handler(purc_cond_k event, purc_coroutine_t cor,
         struct purc_cor_term_info *info = (struct purc_cor_term_info *)data;
         fprintf(stderr, "The coroutine terminated due to an exception: %s\n",
                 purc_atom_to_string(info->except));
-        fprintf(stderr, "Extra info: %s\n",
-                purc_variant_get_string_const(purc_get_last_error_ex()));
+        purc_variant_t last_err = purc_get_last_error_ex();
+        const char *extra = last_err ? purc_variant_get_string_const(last_err) : NULL;
+        fprintf(stderr, "Extra info: %s\n", extra ? extra : "");
         purc_rwstream_t rws = purc_rwstream_new_buffer(1024, 0);
         purc_coroutine_dump_stack(cor, rws);
         size_t nr_buf = 0;
@@ -337,9 +345,6 @@ TEST_P(TestHVMLTag, tags)
     struct TestCase* test_case = GetParam();
     PRINTF("test case : %s\n", test_case->name);
 
-    setenv(PURC_ENVV_DVOBJS_PATH, SOPATH, 1);
-    setenv(PURC_ENVV_EXECUTOR_PATH, SOPATH, 1);
-
     struct buffer buf;
     buf.dump_buff = nullptr;
     buf.expected_result = eval_expected_result(test_case->hvml);
@@ -381,6 +386,10 @@ TEST_P(TestHVMLTag, tags)
         ASSERT_EQ(left, right);
     } else {
         FILE* fp = fopen(test_case->html_path, "w");
+        if (!fp) {
+            ADD_FAILURE() << "Cannot open output file: " << test_case->html_path;
+            return;
+        }
         fprintf(fp, "%s", buf.dump_buff);
         fclose(fp);
         fprintf(stderr, "html written to `%s`\n", test_case->html_path);
@@ -412,6 +421,8 @@ char* read_file(const char* file)
 
 #if OS(DARWIN)
 #define OS_POSTFIX "darwin"
+#elif OS(LINUX)
+#define OS_POSTFIX "linux"
 #else
 #define OS_POSTFIX "unknown"
 #endif
@@ -513,4 +524,3 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
-

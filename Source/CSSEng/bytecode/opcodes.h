@@ -38,6 +38,11 @@ enum op_align_self {
 	ALIGN_SELF_AUTO			= 0x0005
 };
 
+enum op_aspect_ratio {
+	ASPECT_RATIO_AUTO = 0x0000,
+	ASPECT_RATIO_SET = 0x0080
+};
+
 enum op_appearance {
 	APPEARANCE_NONE                 = 0x0000,
 	APPEARANCE_AUTO                 = 0x0001,
@@ -86,6 +91,12 @@ enum op_background_attachment {
 	BACKGROUND_ATTACHMENT_SCROLL	= 0x0001
 };
 
+enum op_background_clip {
+	BACKGROUND_CLIP_BORDER_BOX	= 0x0000,
+	BACKGROUND_CLIP_PADDING_BOX	= 0x0001,
+	BACKGROUND_CLIP_CONTENT_BOX	= 0x0002
+};
+
 enum op_background_color {
 	BACKGROUND_COLOR_TRANSPARENT	= 0x0000,
 	BACKGROUND_COLOR_CURRENT_COLOR	= 0x0001,
@@ -95,7 +106,14 @@ enum op_background_color {
 
 enum op_background_image {
 	BACKGROUND_IMAGE_URI		= 0x0080,
+	BACKGROUND_IMAGE_GRADIENT	= 0x0100,
 	BACKGROUND_IMAGE_NONE		= 0x0000
+};
+
+enum op_background_origin {
+	BACKGROUND_ORIGIN_BORDER_BOX	= 0x0000,
+	BACKGROUND_ORIGIN_PADDING_BOX	= 0x0001,
+	BACKGROUND_ORIGIN_CONTENT_BOX	= 0x0002
 };
 
 enum op_background_position {
@@ -115,6 +133,34 @@ enum op_background_repeat {
 	BACKGROUND_REPEAT_REPEAT_X	= 0x0001,
 	BACKGROUND_REPEAT_REPEAT_Y	= 0x0002,
 	BACKGROUND_REPEAT_REPEAT	= 0x0003
+};
+
+enum op_border_image_source {
+	BORDER_IMAGE_SOURCE_URI		= BACKGROUND_IMAGE_URI,
+	BORDER_IMAGE_SOURCE_NONE	= BACKGROUND_IMAGE_NONE
+};
+
+enum op_border_image_slice {
+	BORDER_IMAGE_SLICE_SET		= 0x0080
+};
+
+enum op_border_image_width {
+	BORDER_IMAGE_WIDTH_SET		= 0x0080
+};
+
+enum op_border_image_outset {
+	BORDER_IMAGE_OUTSET_SET		= 0x0080
+};
+
+enum op_border_image_repeat {
+	BORDER_IMAGE_REPEAT_H_STRETCH	= 0x0000,
+	BORDER_IMAGE_REPEAT_H_REPEAT	= 0x0001,
+	BORDER_IMAGE_REPEAT_H_ROUND	= 0x0002,
+	BORDER_IMAGE_REPEAT_H_SPACE	= 0x0003,
+	BORDER_IMAGE_REPEAT_V_STRETCH	= 0x0000,
+	BORDER_IMAGE_REPEAT_V_REPEAT	= 0x0004,
+	BORDER_IMAGE_REPEAT_V_ROUND	= 0x0008,
+	BORDER_IMAGE_REPEAT_V_SPACE	= 0x000c
 };
 
 enum op_border_collapse {
@@ -970,12 +1016,25 @@ enum op_text_overflow {
 
 enum op_text_shadow {
     TEXT_SHADOW_SET         = 0x0080,
+    TEXT_SHADOW_LIST        = 0x0100,
 
     TEXT_SHADOW_NONE        = 0x0000,
     TEXT_SHADOW_H           = (1<<0),
     TEXT_SHADOW_V           = (1<<1),
     TEXT_SHADOW_BLUR        = (1<<2),
     TEXT_SHADOW_COLOR       = (1<<3)
+};
+
+enum op_box_shadow {
+    BOX_SHADOW_NONE         = 0x0000,
+    BOX_SHADOW_SET          = 0x0080,
+    BOX_SHADOW_LIST         = 0x0100,
+    BOX_SHADOW_OFFSET_X     = (1<<0),
+    BOX_SHADOW_OFFSET_Y     = (1<<1),
+    BOX_SHADOW_BLUR         = (1<<2),
+    BOX_SHADOW_SPREAD       = (1<<3),
+    BOX_SHADOW_COLOR        = (1<<4),
+    BOX_SHADOW_INSET        = (1<<5)
 };
 
 enum op_word_break {
@@ -1195,8 +1254,12 @@ enum op_text_rendering {
 };
 
 enum op_transform {
-	TRANSFORM_URI		= 0x0080,
-	TRANSFORM_NONE		= 0x0000
+	TRANSFORM_NONE = 0x0000,
+	TRANSFORM_LIST = 0x0080
+};
+
+enum op_transform_origin {
+	TRANSFORM_ORIGIN_SET = 0x0080
 };
 
 enum op_foil_candidate_marks {
@@ -1215,5 +1278,6 @@ enum op_background_size {
     BACKGROUND_SIZE_VERT_CONTAIN    = 0x0001,
     BACKGROUND_SIZE_VERT_COVER      = 0x0002
 };
+
 
 #endif

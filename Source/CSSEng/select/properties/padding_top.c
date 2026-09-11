@@ -17,7 +17,7 @@
 css_error css__cascade_padding_top(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length(opv, style, state, set_padding_top);
+	return css__cascade_length(opv, style, state, set_padding_top, get_padding_top);
 }
 
 css_error css__set_padding_top_from_hint(const css_hint *hint,
@@ -40,7 +40,7 @@ css_error css__compose_padding_top(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_padding_top(child, &length, &unit);
 
-	if (type == CSS_PADDING_INHERIT) {
+	if (type != CSS_PADDING_SET) {
 		type = get_padding_top(parent, &length, &unit);
 	}
 

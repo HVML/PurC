@@ -69,6 +69,8 @@ css_error css__calc_parse(const parserutils_vector *vector,
 css_error css__calc_destroy(css_calc_node *expr);
 css_error css__calc_evaluate(css_calc_node *expr,
 		css_calc_context *context, int32_t *result, uint32_t *unit);
+css_calc_node *css__calc_deep_copy(css_calc_node *expr);
+bool css__calc_is_equal(css_calc_node *a, css_calc_node *b);
 
 /* CSS3: Gradient Parser */
 css_error css__gradient_parse_linear(const parserutils_vector *vector,

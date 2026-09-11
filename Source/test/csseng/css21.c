@@ -1,8 +1,9 @@
 #include <inttypes.h>
+#include <assert.h>
+#include <stdbool.h>
 #include <stdio.h>
 
-#include <libcss/libcss.h>
-#include "stylesheet.h"
+#include <csseng.h>
 
 #define ITERATIONS (1)
 #define DUMP_CSS (1)
@@ -155,4 +156,3 @@ int main(int argc, char **argv)
 
 	return 0;
 }
-

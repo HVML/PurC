@@ -6,6 +6,8 @@
  */
 
 #include <assert.h>
+#include <string.h>
+#include <stdint.h>
 
 #include "bytecode/bytecode.h"
 #include "bytecode/opcodes.h"
@@ -15,6 +17,39 @@
 #include "utils/utils.h"
 
 #include "select/properties/helpers.h"
+
+#include "parse/language.h"   /* for css__calc_deep_copy, css__calc_destroy */
+
+/* Forward declaration */
+uint32_t css__cascade_transfer_calc(css_style *style,
+		css_select_state *state, uint32_t opv, css_fixed calc_index_fixed);
+
+/**
+ * Destroy a calc() expression tree that is about to be overwritten.
+ * Before storing a new calc value for a property, call this to reclaim
+ * the old tree (identified by the property getter's current unit/length).
+ * Prevents memory leak when multiple cascade rules overwrite the same
+ * calc()-holding property.
+ */
+void
+css__cascade_destroy_old_calc(css_computed_style *computed,
+		css_length_getter getter)
+{
+	css_fixed old_length;
+	css_unit old_unit;
+	uint8_t old_type = getter(computed, &old_length, &old_unit);
+	(void)old_type;
+
+	if (old_unit == CSS_UNIT_CALC &&
+			(uint32_t)old_length < computed->calc_expression_count) {
+		css_calc_node *old_tree =
+			computed->calc_expressions[(uint32_t)old_length];
+		if (old_tree != NULL) {
+			css__calc_destroy(old_tree);
+			computed->calc_expressions[(uint32_t)old_length] = NULL;
+		}
+	}
+}
 
 /* Useful helpers */
 
@@ -43,17 +78,19 @@ css_unit css__to_css_unit(uint32_t u)
 	case UNIT_VMAX: return CSS_UNIT_VMAX;
 	case UNIT_Q: return CSS_UNIT_Q;
 	case UNIT_FR: return CSS_UNIT_FR;
+	case UNIT_CALC: return CSS_UNIT_CALC;
 	case UNIT_PCT: return CSS_UNIT_PCT;
 	case UNIT_DEG: return CSS_UNIT_DEG;
 	case UNIT_GRAD: return CSS_UNIT_GRAD;
 	case UNIT_RAD: return CSS_UNIT_RAD;
+	case UNIT_TURN: return CSS_UNIT_TURN;
 	case UNIT_MS: return CSS_UNIT_MS;
 	case UNIT_S: return CSS_UNIT_S;
 	case UNIT_HZ: return CSS_UNIT_HZ;
 	case UNIT_KHZ: return CSS_UNIT_KHZ;
+	default:
+		return CSS_UNIT_PX;
 	}
-
-	return 0;
 }
 
 /******************************************************************************
@@ -181,7 +218,8 @@ css_error css__cascade_border_style(uint32_t opv, css_style *style,
 css_error css__cascade_border_width(uint32_t opv, css_style *style,
 		css_select_state *state,
 		css_error (*fun)(css_computed_style *, uint8_t, css_fixed,
-				css_unit))
+				css_unit),
+		css_length_getter getter)
 {
 	uint16_t value = CSS_BORDER_WIDTH_INHERIT;
 	css_fixed length = 0;
@@ -212,7 +250,20 @@ css_error css__cascade_border_width(uint32_t opv, css_style *style,
 
 	if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
 			isInherit(opv))) {
-		return fun(state->computed, value, length, unit);
+		/* For calc(): reclaim old tree, then transfer_calc() copies the
+		 * new tree into computed and returns the computed-local calc_index.
+		 * Store this index so css_computed_style_get_calc finds the tree. */
+		css_fixed stored_length = length;
+		if (unit == CSS_UNIT_CALC) {
+			if (getter != NULL)
+				css__cascade_destroy_old_calc(state->computed, getter);
+			stored_length = (css_fixed)css__cascade_transfer_calc(style, state, opv, length);
+			if ((uint32_t)stored_length == UINT32_MAX) {
+				/* transfer_calc failed */
+				return CSS_INVALID;
+			}
+		}
+		return fun(state->computed, value, stored_length, unit);
 	}
 
 	return CSS_OK;
@@ -221,7 +272,8 @@ css_error css__cascade_border_width(uint32_t opv, css_style *style,
 css_error css__cascade_length_auto(uint32_t opv, css_style *style,
 		css_select_state *state,
 		css_error (*fun)(css_computed_style *, uint8_t, css_fixed,
-				css_unit))
+				css_unit),
+		css_length_getter getter)
 {
 	uint16_t value = CSS_BOTTOM_INHERIT;
 	css_fixed length = 0;
@@ -246,7 +298,20 @@ css_error css__cascade_length_auto(uint32_t opv, css_style *style,
 
 	if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
 			isInherit(opv))) {
-		return fun(state->computed, value, length, unit);
+		/* For calc(): reclaim old tree, then transfer_calc() copies the
+		 * new tree into computed and returns the computed-local calc_index.
+		 * Store this index so css_computed_style_get_calc finds the tree. */
+		css_fixed stored_length = length;
+		if (unit == CSS_UNIT_CALC) {
+			if (getter != NULL)
+				css__cascade_destroy_old_calc(state->computed, getter);
+			stored_length = (css_fixed)css__cascade_transfer_calc(style, state, opv, length);
+			if ((uint32_t)stored_length == UINT32_MAX) {
+				/* transfer_calc failed */
+				return CSS_INVALID;
+			}
+		}
+		return fun(state->computed, value, stored_length, unit);
 	}
 
 	return CSS_OK;
@@ -255,7 +320,8 @@ css_error css__cascade_length_auto(uint32_t opv, css_style *style,
 css_error css__cascade_length_normal(uint32_t opv, css_style *style,
 		css_select_state *state,
 		css_error (*fun)(css_computed_style *, uint8_t, css_fixed,
-				css_unit))
+				css_unit),
+		css_length_getter getter)
 {
 	uint16_t value = CSS_LETTER_SPACING_INHERIT;
 	css_fixed length = 0;
@@ -280,7 +346,20 @@ css_error css__cascade_length_normal(uint32_t opv, css_style *style,
 
 	if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
 			isInherit(opv))) {
-		return fun(state->computed, value, length, unit);
+		/* For calc(): reclaim old tree, then transfer_calc() copies the
+		 * new tree into computed and returns the computed-local calc_index.
+		 * Store this index so css_computed_style_get_calc finds the tree. */
+		css_fixed stored_length = length;
+		if (unit == CSS_UNIT_CALC) {
+			if (getter != NULL)
+				css__cascade_destroy_old_calc(state->computed, getter);
+			stored_length = (css_fixed)css__cascade_transfer_calc(style, state, opv, length);
+			if ((uint32_t)stored_length == UINT32_MAX) {
+				/* transfer_calc failed */
+				return CSS_INVALID;
+			}
+		}
+		return fun(state->computed, value, stored_length, unit);
 	}
 
 	return CSS_OK;
@@ -289,7 +368,8 @@ css_error css__cascade_length_normal(uint32_t opv, css_style *style,
 css_error css__cascade_length_none(uint32_t opv, css_style *style,
 		css_select_state *state,
 		css_error (*fun)(css_computed_style *, uint8_t, css_fixed,
-				css_unit))
+				css_unit),
+		css_length_getter getter)
 {
 	uint16_t value = CSS_MAX_HEIGHT_INHERIT;
 	css_fixed length = 0;
@@ -314,7 +394,20 @@ css_error css__cascade_length_none(uint32_t opv, css_style *style,
 
 	if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
 			isInherit(opv))) {
-		return fun(state->computed, value, length, unit);
+		/* For calc(): reclaim old tree, then transfer_calc() copies the
+		 * new tree into computed and returns the computed-local calc_index.
+		 * Store this index so css_computed_style_get_calc finds the tree. */
+		css_fixed stored_length = length;
+		if (unit == CSS_UNIT_CALC) {
+			if (getter != NULL)
+				css__cascade_destroy_old_calc(state->computed, getter);
+			stored_length = (css_fixed)css__cascade_transfer_calc(style, state, opv, length);
+			if ((uint32_t)stored_length == UINT32_MAX) {
+				/* transfer_calc failed */
+				return CSS_INVALID;
+			}
+		}
+		return fun(state->computed, value, stored_length, unit);
 	}
 
 	return CSS_OK;
@@ -323,7 +416,8 @@ css_error css__cascade_length_none(uint32_t opv, css_style *style,
 css_error css__cascade_length(uint32_t opv, css_style *style,
 		css_select_state *state,
 		css_error (*fun)(css_computed_style *, uint8_t, css_fixed,
-				css_unit))
+				css_unit),
+		css_length_getter getter)
 {
 	uint16_t value = CSS_MIN_HEIGHT_INHERIT;
 	css_fixed length = 0;
@@ -342,10 +436,76 @@ css_error css__cascade_length(uint32_t opv, css_style *style,
 	/** \todo lose fun != NULL once all properties have set routines */
 	if (fun != NULL && css__outranks_existing(getOpcode(opv),
 			isImportant(opv), state, isInherit(opv))) {
-		return fun(state->computed, value, length, unit);
+		/* For calc(): reclaim old tree, then transfer_calc() copies the
+		 * new tree into computed and returns the computed-local calc_index.
+		 * Store this index so css_computed_style_get_calc finds the tree. */
+		css_fixed stored_length = length;
+		if (unit == CSS_UNIT_CALC) {
+			if (getter != NULL)
+				css__cascade_destroy_old_calc(state->computed, getter);
+			stored_length = (css_fixed)css__cascade_transfer_calc(style, state, opv, length);
+			if ((uint32_t)stored_length == UINT32_MAX) {
+				/* transfer_calc failed */
+				return CSS_INVALID;
+			}
+		}
+		return fun(state->computed, value, stored_length, unit);
 	}
 
 	return CSS_OK;
+}
+
+/**
+ * Transfer calc() expression tree from parsed style to computed style.
+ * Allocates a computed-local monotonic calc_index, deep copies the tree,
+ * and returns the index for the caller to store in the scalar member.
+ *
+ * \return  computed-local calc_index on success,
+ *          UINT32_MAX on failure (invalid input, OOM, etc.)
+ *
+ * Implements reclaim-on-overwrite: before storing a new tree for the same
+ * property, the caller should have destroyed the previously stored tree
+ * (identified by the old scalar's length field when unit == CSS_UNIT_CALC).
+ */
+uint32_t css__cascade_transfer_calc(css_style *style,
+		css_select_state *state, uint32_t opv, css_fixed calc_index_fixed)
+{
+	uint32_t calc_index = (uint32_t)calc_index_fixed;
+	UNUSED(opv);
+
+	if (style->sheet == NULL || style->sheet->calc_trees == NULL ||
+			calc_index >= style->sheet->calc_tree_count)
+		return UINT32_MAX;
+
+	css_calc_node *original = style->sheet->calc_trees[calc_index];
+	if (original == NULL)
+		return UINT32_MAX;
+
+	/* Deep copy the calc tree so the original can be freed safely */
+	css_calc_node *copy = css__calc_deep_copy(original);
+	if (copy == NULL)
+		return UINT32_MAX;
+
+	/* Grow the calc_expressions array with a sequential slot.
+	 * realloc(NULL, n) acts as malloc(n) on first call, so no
+	 * separate initial allocation is needed. Slot numbers are
+	 * compact (0, 1, 2, ...) with no gaps — every index is valid. */
+	uint32_t slot = state->computed->calc_expression_count;
+	uint32_t new_count = slot + 1;
+	css_calc_node **new_arr = realloc(state->computed->calc_expressions,
+			new_count * sizeof(css_calc_node*));
+	if (new_arr == NULL) {
+		css__calc_destroy(copy);
+		return UINT32_MAX;
+	}
+	new_arr[slot] = NULL;
+	state->computed->calc_expressions = new_arr;
+	state->computed->calc_expression_count = new_count;
+	state->computed->calc_expressions[slot] = copy;
+
+	/* Return the computed-local monotonic calc_index for the caller
+	 * to store in the property's scalar length member. */
+	return slot;
 }
 
 css_error css__cascade_number(uint32_t opv, css_style *style,

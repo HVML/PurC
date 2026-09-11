@@ -59,7 +59,7 @@ css_error css__parse_border_spacing(css_language *c,
 		int num_lengths = 0;
 
 		error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX,
-				&length[0], &unit[0]);
+				&length[0], &unit[0], result);
 		if (error != CSS_OK) {
 			*ctx = orig_ctx;
 			return error;
@@ -83,7 +83,7 @@ css_error css__parse_border_spacing(css_language *c,
 			 * Ctx will be preserved on error, as usual
 			 */
 			error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX,
-					&length[1], &unit[1]);
+					&length[1], &unit[1], result);
 			if (error == CSS_OK) {
 				if (unit[1] & UNIT_ANGLE ||
 						unit[1] & UNIT_TIME ||

@@ -32,6 +32,12 @@ css_error css__parse_align_items(css_language *c,
 css_error css__parse_align_self(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
+css_error css__parse_aspect_ratio(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_aspect_ratio_impl(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result, int op);
 css_error css__parse_azimuth(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
@@ -41,10 +47,19 @@ css_error css__parse_background(css_language *c,
 css_error css__parse_background_attachment(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
+css_error css__parse_background_clip(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
 css_error css__parse_background_color(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
 css_error css__parse_background_image(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_background_image_impl(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result, int op);
+css_error css__parse_background_origin(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
 css_error css__parse_background_position(css_language *c,
@@ -66,6 +81,27 @@ css_error css__parse_border_bottom_style(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
 css_error css__parse_border_bottom_width(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_border_image(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_border_image_source(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_border_image_slice(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_border_image_width(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_border_image_outset(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_border_image_repeat(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_border_radius(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
 css_error css__parse_border_color(css_language *c,
@@ -455,9 +491,16 @@ css_error css__parse_word_spacing(css_language *c,
 css_error css__parse_writing_mode(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
-css_error css__parse_z_index(css_language *c,
-		const parserutils_vector *vector, int *ctx,
-		css_style *result);
+
+/* CSS3: Box Shadow */
+css_error css__parse_box_shadow_impl(css_language *c,
+        const parserutils_vector *vector, int *ctx,
+        css_style *result, int np);
+css_error css__parse_box_shadow(css_language *c,
+        const parserutils_vector *vector, int *ctx,
+        css_style *result);
+
+/* CSS3: Custom Properties */
 
 /* CSS3: Custom Properties */
 css_error css__parse_custom_property(css_language *c,
@@ -470,12 +513,18 @@ css_error css__parse_var_function(css_language *c,
 /* CSS3: Calc */
 css_error css__parse_calc_function(css_language *c,
 		const parserutils_vector *vector, int *ctx,
+		css_calc_node **expr_out);
+
+/* Legacy wrapper */
+css_error css__parse_calc_function_legacy(css_language *c,
+		const parserutils_vector *vector, int *ctx,
 		css_style *result);
 
 /* CSS3: Gradients */
 css_error css__parse_gradient_function(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
+void css__gradient_destroy_wrapper(css_gradient *grad);
 
 /* CSS3: Animation */
 css_error css__parse_animation_name(css_language *c,
@@ -560,15 +609,23 @@ css_error css__parse_grid_row_end(css_language *c,
 css_error css__parse_border_top_left_radius(css_language *c,
         const parserutils_vector *vector, int *ctx,
         css_style *result);
+css_error css__parse_border_top_left_radius_impl(css_language *c,
+        const parserutils_vector *vector, int *ctx, css_style *result, int np);
 css_error css__parse_border_top_right_radius(css_language *c,
         const parserutils_vector *vector, int *ctx,
         css_style *result);
+css_error css__parse_border_top_right_radius_impl(css_language *c,
+        const parserutils_vector *vector, int *ctx, css_style *result, int np);
 css_error css__parse_border_bottom_left_radius(css_language *c,
         const parserutils_vector *vector, int *ctx,
         css_style *result);
+css_error css__parse_border_bottom_left_radius_impl(css_language *c,
+        const parserutils_vector *vector, int *ctx, css_style *result, int np);
 css_error css__parse_border_bottom_right_radius(css_language *c,
         const parserutils_vector *vector, int *ctx,
         css_style *result);
+css_error css__parse_border_bottom_right_radius_impl(css_language *c,
+        const parserutils_vector *vector, int *ctx, css_style *result, int np);
 css_error css__parse_text_align_last(css_language *c,
         const parserutils_vector *vector, int *ctx,
         css_style *result);
@@ -713,6 +770,11 @@ css_error css__parse_transform(css_language *c,
 css_error css__parse_transform_impl(css_language *c,
         const parserutils_vector *vector, int *ctx,
         css_style *result, int np);
+css_error css__parse_transform_origin(css_language *c,
+        const parserutils_vector *vector, int *ctx, css_style *result);
+css_error css__parse_transform_origin_impl(css_language *c,
+        const parserutils_vector *vector, int *ctx,
+        css_style *result, int np);
         
 css_error css__parse_appearance(css_language *c,
         const parserutils_vector *vector, int *ctx,
@@ -759,6 +821,10 @@ css_error css__parse_gap(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
 
+css_error css__parse_inset(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
 css_error css__parse_grid_gap(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
@@ -786,7 +852,20 @@ css_error css__parse_grid_auto_rows(css_language *c,
 css_error css__parse_grid_auto_columns(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
+
 css_error css__parse_grid_area(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		css_style *result);
+
+css_error css__parse_box_shadow(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+
+css_error css__parse_z_index(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result);
+css_error css__parse_box_shadow_impl(css_language *c,
+		const parserutils_vector *vector, int *ctx,
+		css_style *result, int np);
+
 #endif

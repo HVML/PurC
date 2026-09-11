@@ -185,7 +185,7 @@ css_error css__parse_azimuth(css_language *c,
 		}
 	} else {
 		error = css__parse_unit_specifier(c, vector, ctx, UNIT_DEG,
-				&length, &unit);
+				&length, &unit, result);
 		if (error != CSS_OK) {
 			*ctx = orig_ctx;
 			return error;

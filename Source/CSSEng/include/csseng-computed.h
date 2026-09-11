@@ -84,6 +84,84 @@ typedef struct css_computed_content_item {
 	} data;
 } css_computed_content_item;
 
+typedef struct css_computed_box_shadow_item {
+	uint8_t type;
+	css_fixed offset_x;
+	css_unit offset_x_unit;
+	css_fixed offset_y;
+	css_unit offset_y_unit;
+	css_fixed blur;
+	css_unit blur_unit;
+	css_fixed spread;
+	css_unit spread_unit;
+	css_color color;
+} css_computed_box_shadow_item;
+
+typedef struct css_computed_corner_radius {
+	css_fixed x;
+	css_fixed y;
+	css_unit x_unit;
+	css_unit y_unit;
+} css_computed_corner_radius;
+
+typedef struct css_computed_border_radii {
+	css_computed_corner_radius corners[4];
+} css_computed_border_radii;
+
+typedef struct css_computed_text_shadow_item {
+	uint8_t type;
+	css_fixed offset_x, offset_y, blur;
+	css_unit offset_x_unit, offset_y_unit, blur_unit;
+	css_color color;
+} css_computed_text_shadow_item;
+
+typedef struct css_computed_text_shadow_list {
+	uint32_t count;
+	css_computed_text_shadow_item items[];
+} css_computed_text_shadow_list;
+
+typedef struct css_computed_border_image_value {
+	uint8_t type;
+	css_fixed value;
+	css_unit unit;
+} css_computed_border_image_value;
+
+typedef struct css_computed_border_image_slice_data {
+	bool fill;
+	css_computed_border_image_value values[4];
+} css_computed_border_image_slice_data;
+
+typedef struct css_computed_border_image_width_data {
+	css_computed_border_image_value values[4];
+} css_computed_border_image_width_data;
+
+typedef struct css_computed_border_image_outset_data {
+	css_computed_border_image_value values[4];
+} css_computed_border_image_outset_data;
+
+typedef struct css_computed_custom_property_item {
+	lwc_string *name;
+	lwc_string *value;
+	uint32_t specificity;
+	uint8_t origin;
+	uint8_t important;
+} css_computed_custom_property_item;
+
+typedef struct css_computed_var_ref_item {
+	lwc_string *property_name;
+	lwc_string *value;
+	uint16_t property_index;
+	uint32_t specificity;
+	uint8_t important;
+	uint8_t origin;
+} css_computed_var_ref_item;
+
+typedef struct css_computed_prop_specificity {
+	uint16_t property_index;  /* CSS_PROP_* longhand (< CSS_N_PROPERTIES) */
+	uint8_t  origin;
+	uint32_t specificity;
+} css_computed_prop_specificity;
+
 css_error css_computed_style_destroy(css_computed_style *style);
 
 css_error css_computed_style_compose(
@@ -167,6 +245,12 @@ uint8_t css_computed_background_image(
 		const css_computed_style *style,
 		lwc_string **url);
 
+uint8_t css_computed_background_clip(
+		const css_computed_style *style);
+
+uint8_t css_computed_background_origin(
+		const css_computed_style *style);
+
 uint8_t css_computed_color(
 		const css_computed_style *style,
 		css_color *color);
@@ -214,6 +298,10 @@ uint8_t css_computed_border_left_color(
 uint8_t css_computed_box_sizing(
 		const css_computed_style *style);
 
+uint8_t css_computed_aspect_ratio(
+		const css_computed_style *style,
+		css_fixed *numerator, css_fixed *denominator);
+
 uint8_t css_computed_height(
 		const css_computed_style *style,
 		css_fixed *length, css_unit *unit);
@@ -248,6 +336,26 @@ uint8_t css_computed_margin_left(
 
 uint8_t css_computed_background_attachment(
 		const css_computed_style *style);
+
+uint8_t css_computed_border_image_source(
+		const css_computed_style *style,
+		lwc_string **url);
+
+uint8_t css_computed_border_image_repeat(
+		const css_computed_style *style,
+		uint8_t *horizontal, uint8_t *vertical);
+
+uint8_t css_computed_border_image_slice(
+		const css_computed_style *style,
+		css_computed_border_image_slice_data *slice);
+
+uint8_t css_computed_border_image_width(
+		const css_computed_style *style,
+		css_computed_border_image_width_data *width);
+
+uint8_t css_computed_border_image_outset(
+		const css_computed_style *style,
+		css_computed_border_image_outset_data *outset);
 
 uint8_t css_computed_border_collapse(
 		const css_computed_style *style);
@@ -536,19 +644,19 @@ uint8_t css_computed_grid_area(
 		lwc_string **name);
 uint8_t css_computed_border_top_left_radius(
         const css_computed_style *style,
-        css_fixed *length, css_unit *unit);
+        css_fixed *x, css_unit *x_unit, css_fixed *y, css_unit *y_unit);
 
 uint8_t css_computed_border_top_right_radius(
         const css_computed_style *style,
-        css_fixed *length, css_unit *unit);
+        css_fixed *x, css_unit *x_unit, css_fixed *y, css_unit *y_unit);
 
 uint8_t css_computed_border_bottom_left_radius(
         const css_computed_style *style,
-        css_fixed *length, css_unit *unit);
+        css_fixed *x, css_unit *x_unit, css_fixed *y, css_unit *y_unit);
 
 uint8_t css_computed_border_bottom_right_radius(
         const css_computed_style *style,
-        css_fixed *length, css_unit *unit);
+        css_fixed *x, css_unit *x_unit, css_fixed *y, css_unit *y_unit);
 
 uint8_t css_computed_text_align_last(
         const css_computed_style *style);
@@ -557,12 +665,149 @@ uint8_t css_computed_text_justify(
         const css_computed_style *style,
         css_fixed *length, css_unit *unit);
 
-uint8_t css_computed_text_shadow(
+const css_computed_text_shadow_list *css_computed_text_shadows(
+        const css_computed_style *style);
+
+uint8_t css_computed_box_shadow(
         const css_computed_style *style,
-        css_fixed* text_shadow_h, css_unit* text_shadow_h_unit, 
-        css_fixed* text_shadow_v, css_unit* text_shadow_v_unit,
-        css_fixed* text_shadow_blur, css_unit* text_shadow_blur_unit ,
-        css_color* text_shadow_color);
+        css_fixed* box_shadow_offset_x, css_unit* box_shadow_offset_x_unit,
+        css_fixed* box_shadow_offset_y, css_unit* box_shadow_offset_y_unit,
+        css_fixed* box_shadow_blur, css_unit* box_shadow_blur_unit,
+        css_fixed* box_shadow_spread, css_unit* box_shadow_spread_unit,
+        css_color* box_shadow_color);
+
+uint32_t css_computed_box_shadow_count(const css_computed_style *style);
+
+uint8_t css_computed_box_shadow_layer(
+		const css_computed_style *style,
+		uint32_t index,
+		css_fixed* box_shadow_offset_x, css_unit* box_shadow_offset_x_unit,
+		css_fixed* box_shadow_offset_y, css_unit* box_shadow_offset_y_unit,
+		css_fixed* box_shadow_blur, css_unit* box_shadow_blur_unit,
+		css_fixed* box_shadow_spread, css_unit* box_shadow_spread_unit,
+		css_color* box_shadow_color);
+
+/**
+ * Query the inset flag of a specific box-shadow layer.
+ *
+ * \param style  The computed style
+ * \param index  Zero-based layer index
+ * \return true if the layer is an inset shadow, false otherwise.
+ *         Also returns false when the index is out of range or
+ *         there is no box shadow set.
+ */
+bool css_computed_box_shadow_layer_is_inset(
+		const css_computed_style *style,
+		uint32_t index);
+
+/* CSS Custom Properties (CSS Variables) */
+
+/**
+ * Look up a CSS custom property (variable) by name.
+ *
+ * \param style     The computed style
+ * \param var_name  The variable name, e.g. "--my-color" (NUL-terminated)
+ * \param out_value On success, set to the raw value string (pointer is
+ *                  valid as long as the style is alive), or NULL when
+ *                  the property is not found.
+ * \return CSS_OK on success, CSS_BADPARM on bad parameters.
+ */
+css_error css_computed_custom_property(
+        const css_computed_style *style,
+        const char *var_name,
+        const char **out_value);
+
+/**
+ * Return the number of custom properties in the computed style.
+ *
+ * \param style  The computed style
+ * \return number of custom properties, or 0 on error / none.
+ */
+uint32_t css_computed_custom_property_count(
+        const css_computed_style *style);
+
+/**
+ * Enumerate custom properties by index.
+ *
+ * \param style      The computed style
+ * \param index      Zero-based index (0 .. count-1)
+ * \param out_name   On success, set to the property name string
+ *                   (e.g. "--my-color"), valid while style is alive.
+ * \param out_value  On success, set to the raw value string,
+ *                   valid while style is alive.
+ * \return CSS_OK on success, CSS_BADPARM on bad parameters / out-of-range index.
+ */
+css_error css_computed_custom_property_by_index(
+        const css_computed_style *style,
+        uint32_t index,
+        const char **out_name,
+        const char **out_value);
+
+/**
+ * Resolve a var() expression against the computed style's custom properties.
+ *
+ * \param style     The computed style
+ * \param expr      The var() expression, e.g. "var(--my-color)" or
+ *                  "var(--my-color, fallback)"
+ * \param out_value On success, set to a newly allocated NUL-terminated string
+ *                  containing the resolved value (caller must free()), or
+ *                  set to NULL when the variable is not found and no fallback
+ *                  is provided.
+ * \return CSS_OK on success, CSS_BADPARM on bad parameters.
+ */
+css_error css_computed_custom_property_resolve(
+        const css_computed_style *style,
+        const char *expr,
+        char **out_value);
+
+/**
+ * Release thread-local resources used by var() parsing for the current thread.
+ *
+ * This is intended to be called when a worker thread is about to exit or when
+ * the embedding application wants to release cached parser state explicitly.
+ *
+ * \return CSS_OK on success.
+ */
+css_error css_computed_var_parser_cleanup(void);
+
+/**
+ * Return the number of var() references in the computed style.
+ *
+ * \param style  The computed style
+ * \return number of var_refs, or 0 on error / none.
+ */
+uint32_t css_computed_var_ref_count(
+        const css_computed_style *style);
+
+/**
+ * Enumerate var() references by index.
+ *
+ * \param style       The computed style
+ * \param index       Zero-based index (0 .. count-1)
+ * \param out_property_name On success, set to the CSS property name string
+ * \param out_value         On success, set to the var() expression string,
+ *                          valid while style is alive.
+ * \return CSS_OK on success, CSS_BADPARM on bad parameters / out-of-range index.
+ */
+css_error css_computed_var_ref_by_index(
+        const css_computed_style *style,
+        uint32_t index,
+        const char **out_property_name,
+        const char **out_value);
+
+/**
+ * Look up a var() reference by property opcode.
+ *
+ * \param style      The computed style
+ * \param property_name  The CSS property name to search for
+ * \param out_value      On success, set to the var() expression string,
+ *                       or NULL if no var_ref exists for this property.
+ * \return CSS_OK on success, CSS_BADPARM on bad parameters.
+ */
+css_error css_computed_var_ref_by_property(
+        const css_computed_style *style,
+        const char *property_name,
+        const char **out_value);
 
 uint8_t css_computed_word_break(
         const css_computed_style *style);
@@ -678,7 +923,9 @@ uint8_t css_computed_text_anchor(
 uint8_t css_computed_text_rendering(const css_computed_style *style);
 
 uint8_t css_computed_transform(const css_computed_style *style,
-        lwc_string **string);
+        const css_transform_function **items, uint32_t *count);
+uint8_t css_computed_transform_origin(const css_computed_style *style,
+        css_fixed *x, css_unit *x_unit, css_fixed *y, css_unit *y_unit);
 
 uint8_t css_computed_appearance(const css_computed_style *style);
 
@@ -710,6 +957,39 @@ uint8_t css_computed_background_size(
         const css_computed_style *style,
         css_fixed *hlength, css_unit *hunit,
         css_fixed *vlength, css_unit *vunit);
+
+css_calc_node *css_computed_style_get_calc(
+        const css_computed_style *style, uint32_t calc_index);
+
+/**
+ * Get the number of background gradient layers in the computed style.
+ *
+ * \param style  The computed style
+ * \return Number of gradient layers (0 if none or style is NULL)
+ */
+uint32_t css_computed_background_gradient_count(
+        const css_computed_style *style);
+
+/**
+ * Get a background gradient layer by index.
+ *
+ * If gradient stop positions contain calc() expressions, the stop's unit
+ * field is CSS_UNIT_CALC and the position field holds a calc_index.
+ * Use css_computed_style_get_calc() to retrieve the expression tree,
+ * then css__calc_evaluate() to compute the final value.
+ *
+ * For var() references in gradient values, they are resolved during the
+ * compose phase (css_computed_style_compose) before being stored in the
+ * computed style, so this API always returns resolved gradients.
+ *
+ * \param style  The computed style
+ * \param index  Zero-based layer index
+ * \return Pointer to the gradient struct (valid as long as the style is
+ *         alive), or NULL if index out of range or no gradients are set.
+ */
+const css_gradient *css_computed_background_gradient(
+        const css_computed_style *style,
+        uint32_t index);
 
 #ifdef __cplusplus
 }

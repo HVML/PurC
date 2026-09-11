@@ -17,7 +17,7 @@
 css_error css__cascade_min_width(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_min_width);
+	return css__cascade_length_auto(opv, style, state, set_min_width, get_min_width);
 }
 
 css_error css__set_min_width_from_hint(const css_hint *hint,
@@ -41,9 +41,7 @@ css_error css__compose_min_width(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_min_width(child, &length, &unit);
 
-	if (type == CSS_MIN_WIDTH_INHERIT) {
-		type = get_min_width(parent, &length, &unit);
-	}
+	/* min-width is non-inherited: do NOT fall back to parent */
 
 	return set_min_width(result, type, length, unit);
 }

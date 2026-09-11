@@ -98,7 +98,7 @@ css_error css__parse_clip(css_language *c,
 				error = css__parse_unit_specifier(c, vector, ctx,
 						UNIT_PX,
 						&length[num_lengths],
-						&unit[num_lengths]);
+						&unit[num_lengths], NULL);
 				if (error != CSS_OK) {
 					*ctx = orig_ctx;
 					return error;

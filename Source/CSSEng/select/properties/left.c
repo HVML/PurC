@@ -17,7 +17,7 @@
 css_error css__cascade_left(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_left);
+	return css__cascade_length_auto(opv, style, state, set_left, get_left);
 }
 
 css_error css__set_left_from_hint(const css_hint *hint,
@@ -40,9 +40,7 @@ css_error css__compose_left(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_left(child, &length, &unit);
 
-	if (type == CSS_LEFT_INHERIT) {
-		type = get_left(parent, &length, &unit);
-	}
+	/* left is non-inherited: do NOT fall back to parent */
 
 	return set_left(result, type, length, unit);
 }

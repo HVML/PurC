@@ -176,7 +176,8 @@ css_error css__parse_hash_colour(lwc_string *data, uint32_t *result);
 css_error css__parse_unit_specifier(css_language *c,
 		const parserutils_vector *vector, int *ctx,
 		uint32_t default_unit,
-		css_fixed *length, uint32_t *unit);
+		css_fixed *length, uint32_t *unit,
+		css_style *result);
 
 css_error css__parse_unit_keyword(const char *ptr, size_t len,
 		uint32_t *unit);

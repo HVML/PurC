@@ -87,7 +87,7 @@ static css_error css__grid_parse_one_track(css_language *c,
 	if (token->type == CSS_TOKEN_DIMENSION ||
 			token->type == CSS_TOKEN_NUMBER ||
 			token->type == CSS_TOKEN_PERCENTAGE) {
-		css_error error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, length, unit);
+		css_error error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, length, unit, NULL);
 		if (error != CSS_OK) {
 			*ctx = orig_ctx;
 			return error;
@@ -345,7 +345,7 @@ static css_error css__parse_grid_auto_track_size(css_language *c,
 
 	length = 0;
 	unit = UNIT_PX;
-	error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length, &unit);
+	error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length, &unit, result);
 	if (error != CSS_OK) {
 		*ctx = orig_ctx;
 		return error;
@@ -575,7 +575,7 @@ css_error css__parse_grid(css_language *c,
 				int tmp_ctx = *ctx;
 				css_fixed length = 0;
 				uint32_t unit = UNIT_PX;
-				css_error perr = css__parse_unit_specifier(c, vector, &tmp_ctx, UNIT_PX, &length, &unit);
+				css_error perr = css__parse_unit_specifier(c, vector, &tmp_ctx, UNIT_PX, &length, &unit, result);
 				if (perr == CSS_OK) {
 					*ctx = tmp_ctx;
 					saw_row_size = true;

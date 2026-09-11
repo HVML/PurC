@@ -25,7 +25,8 @@ static css_error css__parse_gap_internal(css_language *c,
 	bool match;
 	css_fixed length[2] = { 0 };
 	uint32_t unit[2] = { 0 };
-	int num_lengths = 0;
+	uint16_t value[2] = { row_normal, col_normal };
+	int num_values = 0;
 
 	token = parserutils_vector_peek(vector, *ctx);
 	if (token == NULL) {
@@ -53,84 +54,72 @@ static css_error css__parse_gap_internal(css_language *c,
 		return CSS_OK;
 	}
 
-	if (token->type == CSS_TOKEN_IDENT &&
-			(lwc_string_caseless_isequal(token->idata,
-					c->strings[NORMAL], &match) == lwc_error_ok && match)) {
-		parserutils_vector_iterate(vector, ctx);
+	while (num_values < 2) {
+		token = parserutils_vector_peek(vector, *ctx);
+		if (token == NULL)
+			break;
 
-		error = css__stylesheet_style_appendOPV(result, row_prop, 0, row_normal);
-		if (error != CSS_OK) {
-			*ctx = orig_ctx;
-			return error;
+		if (token->type == CSS_TOKEN_IDENT &&
+				lwc_string_caseless_isequal(token->idata,
+					c->strings[NORMAL], &match) == lwc_error_ok && match) {
+			value[num_values] = (num_values == 0) ? row_normal : col_normal;
+			parserutils_vector_iterate(vector, ctx);
+		} else {
+			int value_ctx = *ctx;
+			error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX,
+					&length[num_values], &unit[num_values], result);
+			if (error != CSS_OK) {
+				*ctx = value_ctx;
+				break;
+			}
+			if (unit[num_values] & UNIT_ANGLE ||
+					unit[num_values] & UNIT_TIME ||
+					unit[num_values] & UNIT_FREQ || length[num_values] < 0) {
+				*ctx = orig_ctx;
+				return CSS_INVALID;
+			}
+			value[num_values] = (num_values == 0) ? row_set : col_set;
 		}
-		error = css__stylesheet_style_appendOPV(result, col_prop, 0, col_normal);
-		if (error != CSS_OK) {
-			*ctx = orig_ctx;
-			return error;
-		}
-		return CSS_OK;
+
+		num_values++;
+		consumeWhitespace(vector, ctx);
 	}
 
-	error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length[0], &unit[0]);
-	if (error != CSS_OK) {
-		*ctx = orig_ctx;
-		return error;
-	}
-
-	if (unit[0] & UNIT_ANGLE || unit[0] & UNIT_TIME || unit[0] & UNIT_FREQ) {
+	if (num_values == 0) {
 		*ctx = orig_ctx;
 		return CSS_INVALID;
 	}
 
-	if (length[0] < 0) {
-		*ctx = orig_ctx;
-		return CSS_INVALID;
-	}
-
-	num_lengths = 1;
-
-	consumeWhitespace(vector, ctx);
-	token = parserutils_vector_peek(vector, *ctx);
-	if (token != NULL) {
-		error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length[1], &unit[1]);
-		if (error == CSS_OK) {
-			if (unit[1] & UNIT_ANGLE || unit[1] & UNIT_TIME || unit[1] & UNIT_FREQ) {
-				*ctx = orig_ctx;
-				return CSS_INVALID;
-			}
-			if (length[1] < 0) {
-				*ctx = orig_ctx;
-				return CSS_INVALID;
-			}
-			num_lengths = 2;
-		}
-	}
-
-	if (num_lengths == 1) {
+	if (num_values == 1) {
 		length[1] = length[0];
 		unit[1] = unit[0];
+		value[1] = (value[0] == row_normal) ? col_normal : col_set;
 	}
 
-	error = css__stylesheet_style_appendOPV(result, row_prop, 0, row_set);
+	error = css__stylesheet_style_appendOPV(result, row_prop, 0, value[0]);
 	if (error != CSS_OK) {
 		*ctx = orig_ctx;
 		return error;
 	}
-	error = css__stylesheet_style_vappend(result, 2, length[0], unit[0]);
-	if (error != CSS_OK) {
-		*ctx = orig_ctx;
-		return error;
+	if (value[0] == row_set) {
+		error = css__stylesheet_style_vappend(result, 2, length[0], unit[0]);
+		if (error != CSS_OK) {
+			*ctx = orig_ctx;
+			return error;
+		}
 	}
 
-	error = css__stylesheet_style_appendOPV(result, col_prop, 0, col_set);
+	error = css__stylesheet_style_appendOPV(result, col_prop, 0, value[1]);
 	if (error != CSS_OK) {
 		*ctx = orig_ctx;
 		return error;
 	}
-	error = css__stylesheet_style_vappend(result, 2, length[1], unit[1]);
-	if (error != CSS_OK) {
-		*ctx = orig_ctx;
-		return error;
+	if (value[1] == col_set) {
+		error = css__stylesheet_style_vappend(result, 2, length[1], unit[1]);
+		if (error != CSS_OK) {
+			*ctx = orig_ctx;
+			return error;
+		}
 	}
 
 	return CSS_OK;
@@ -154,4 +143,3 @@ css_error css__parse_grid_gap(css_language *c,
 {
 	return css__parse_gap(c, vector, ctx, result);
 }
-

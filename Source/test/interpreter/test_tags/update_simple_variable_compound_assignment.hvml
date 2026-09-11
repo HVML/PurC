@@ -1,0 +1,16 @@
+#!/usr/bin/purc
+
+# RESULT: [3,"Alice Smith"]
+
+<!DOCTYPE hvml SYSTEM 'v: MATH'>
+<hvml target="void">
+    <body>
+        <init as="count" with="1" />
+        <init as="name" with="Alice" />
+
+        <update on="$count" with+="2" />
+        <update on="$name" with+="Smith" />
+
+        <exit with="[$count, $name]" />
+    </body>
+</hvml>

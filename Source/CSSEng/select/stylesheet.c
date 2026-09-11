@@ -293,6 +293,14 @@ css_error css_stylesheet_destroy(css_stylesheet *sheet)
 	if (sheet->string_vector != NULL)
 		free(sheet->string_vector);
 
+	/* destroy sheet-global calc() expression trees */
+	for (index = 0; index < sheet->calc_tree_count; index++) {
+		if (sheet->calc_trees[index] != NULL)
+			css__calc_destroy(sheet->calc_trees[index]);
+	}
+	if (sheet->calc_trees != NULL)
+		free(sheet->calc_trees);
+
 	css__propstrings_unref();
 
 	free(sheet);
@@ -776,6 +784,45 @@ css_error css__stylesheet_style_destroy(css_style *style)
 }
 
 /**
+ * Store a calc() expression tree in the containing sheet's global calc array.
+ *
+ * The returned index is sheet-global and monotonic, so that when per-declaration
+ * styles are merged into the rule style (bytecode concatenation), the indices
+ * embedded in the bytecode never collide and need no rebasing.
+ *
+ * \param style  Target style (its containing sheet owns the tree)
+ * \param calc   The calc expression tree to store (ownership transferred)
+ * \return index of the stored tree (castable to css_fixed)
+ */
+css_fixed css__stylesheet_style_store_calc(css_style *style, css_calc_node *calc)
+{
+	css_stylesheet *sheet;
+
+	if (style == NULL || style->sheet == NULL || calc == NULL)
+		return 0;
+
+	sheet = style->sheet;
+
+	/* Grow the sheet-global calc_trees array if needed */
+	if (sheet->calc_tree_count >= sheet->calc_tree_alloc) {
+		uint32_t new_alloc = sheet->calc_tree_alloc == 0 ? 4 : sheet->calc_tree_alloc * 2;
+		css_calc_node **new_array = realloc(sheet->calc_trees, new_alloc * sizeof(css_calc_node*));
+		if (new_array == NULL) {
+			css__calc_destroy(calc);
+			return 0;
+		}
+		sheet->calc_trees = new_array;
+		sheet->calc_tree_alloc = new_alloc;
+	}
+
+	sheet->calc_trees[sheet->calc_tree_count] = calc;
+	uint32_t index = sheet->calc_tree_count;
+	sheet->calc_tree_count++;
+
+	return (css_fixed)index;
+}
+
+/**
  * Create an element selector
  *
  * \param sheet	    The stylesheet context
@@ -1085,6 +1132,9 @@ css_error css__stylesheet_rule_create(css_stylesheet *sheet, css_rule_type type,
 	case CSS_RULE_PAGE:
 		required = sizeof(css_rule_page);
 		break;
+	case CSS_RULE_PROPERTY:
+		required = sizeof(css_rule_property);
+		break;
 	}
 
 	r = malloc(required);
@@ -1139,6 +1189,32 @@ css_error css__stylesheet_rule_destroy(css_stylesheet *sheet, css_rule *rule)
 
 		if (s->style != NULL)
 			css__stylesheet_style_destroy(s->style);
+
+		if (s->custom_properties != NULL) {
+			for (i = 0; i < s->custom_property_count; i++) {
+				css_custom_property_decl *d = &s->custom_properties[i];
+				if (d->name != NULL) {
+					lwc_string_unref(d->name);
+				}
+				if (d->value != NULL) {
+					lwc_string_unref(d->value);
+				}
+			}
+			free(s->custom_properties);
+		}
+
+		if (s->var_refs != NULL) {
+			for (i = 0; i < s->var_ref_count; i++) {
+				css_var_ref_decl *d = &s->var_refs[i];
+				if (d->property_name != NULL) {
+					lwc_string_unref(d->property_name);
+				}
+				if (d->value != NULL) {
+					lwc_string_unref(d->value);
+				}
+			}
+			free(s->var_refs);
+		}
 	}
 		break;
 	case CSS_RULE_CHARSET:
@@ -1199,6 +1275,22 @@ css_error css__stylesheet_rule_destroy(css_stylesheet *sheet, css_rule *rule)
 
 		if (page->style != NULL)
 			css__stylesheet_style_destroy(page->style);
+	}
+		break;
+	case CSS_RULE_PROPERTY:
+	{
+		css_rule_property *prop_r = (css_rule_property *) rule;
+
+		if (prop_r->prop_def != NULL) {
+			css_property_def *d = prop_r->prop_def;
+			if (d->name != NULL)
+				lwc_string_unref(d->name);
+			if (d->syntax != NULL)
+				lwc_string_unref(d->syntax);
+			if (d->initial_value != NULL)
+				free(d->initial_value);
+			free(d);
+		}
 	}
 		break;
 	}
@@ -1290,6 +1382,60 @@ css_error css__stylesheet_rule_append_style(css_stylesheet *sheet,
 		((css_rule_selector *) rule)->style = current_style;
 	else
 		((css_rule_page *) rule)->style = current_style;
+
+	return CSS_OK;
+}
+
+css_error css__stylesheet_rule_append_custom_property(css_stylesheet *sheet,
+		css_rule *rule, lwc_string *name, lwc_string *value, bool important)
+{
+	css_rule_selector *r = (css_rule_selector *) rule;
+
+	if (sheet == NULL || rule == NULL || name == NULL || value == NULL) {
+		return CSS_BADPARM;
+	}
+
+	assert(rule->type == CSS_RULE_SELECTOR);
+
+	css_custom_property_decl *tmp = realloc(r->custom_properties,
+			(r->custom_property_count + 1) * sizeof(*tmp));
+	if (tmp == NULL) {
+		return CSS_NOMEM;
+	}
+	r->custom_properties = tmp;
+
+	r->custom_properties[r->custom_property_count].name = lwc_string_ref(name);
+	r->custom_properties[r->custom_property_count].value = lwc_string_ref(value);
+	r->custom_properties[r->custom_property_count].important = important ? 1 : 0;
+	r->custom_property_count++;
+
+	return CSS_OK;
+}
+
+css_error css__stylesheet_rule_append_var_ref(css_stylesheet *sheet,
+		css_rule *rule, lwc_string *property_name, lwc_string *value,
+		uint16_t property_index, bool important)
+{
+	css_rule_selector *r = (css_rule_selector *) rule;
+
+	if (sheet == NULL || rule == NULL || property_name == NULL || value == NULL) {
+		return CSS_BADPARM;
+	}
+
+	assert(rule->type == CSS_RULE_SELECTOR);
+
+	css_var_ref_decl *tmp = realloc(r->var_refs,
+			(r->var_ref_count + 1) * sizeof(*tmp));
+	if (tmp == NULL) {
+		return CSS_NOMEM;
+	}
+	r->var_refs = tmp;
+
+	r->var_refs[r->var_ref_count].property_name = lwc_string_ref(property_name);
+	r->var_refs[r->var_ref_count].value = lwc_string_ref(value);
+	r->var_refs[r->var_ref_count].property_index = property_index;
+	r->var_refs[r->var_ref_count].important = important ? 1 : 0;
+	r->var_ref_count++;
 
 	return CSS_OK;
 }

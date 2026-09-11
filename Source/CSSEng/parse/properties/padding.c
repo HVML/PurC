@@ -73,7 +73,7 @@ css_error css__parse_padding(css_language *c,
 			return CSS_INVALID;
 		}
 
-		error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &side_length[side_count], &side_unit[side_count]);
+		error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &side_length[side_count], &side_unit[side_count], result);
 		if (error == CSS_OK) {
 			if (side_unit[side_count] & UNIT_ANGLE ||
 			    side_unit[side_count] & UNIT_TIME ||

@@ -25,8 +25,10 @@ typedef enum css_pseudo_element {
 	CSS_PSEUDO_ELEMENT_FIRST_LETTER = 2,
 	CSS_PSEUDO_ELEMENT_BEFORE       = 3,
 	CSS_PSEUDO_ELEMENT_AFTER        = 4,
+	CSS_PSEUDO_ELEMENT_SLIDER_TRACK = 5,
+	CSS_PSEUDO_ELEMENT_SLIDER_THUMB = 6,
 
-	CSS_PSEUDO_ELEMENT_COUNT	= 5	/**< Number of pseudo elements */
+	CSS_PSEUDO_ELEMENT_COUNT	= 7	/**< Number of pseudo elements */
 } css_pseudo_element;
 
 /**

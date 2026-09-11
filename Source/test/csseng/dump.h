@@ -554,6 +554,15 @@ static const char *opcode_names[] = {
 	"grid-auto-rows",
 	"grid-auto-columns",
 	"grid-area",
+	"box-shadow",
+	"background-clip",
+	"background-origin",
+	"border-image-source",
+	"border-image-slice",
+	"border-image-width",
+	"border-image-outset",
+	"border-image-repeat",
+	"aspect-ratio",
 };
 
 static void dump_css_fixed(css_fixed f, char **ptr)
@@ -991,6 +1000,142 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 					break;
 				}
 				break;
+			case CSS_PROP_BACKGROUND_CLIP:
+				switch (value) {
+				case BACKGROUND_CLIP_BORDER_BOX:
+					*ptr += sprintfltr(*ptr, "border-box");
+					break;
+				case BACKGROUND_CLIP_PADDING_BOX:
+					*ptr += sprintfltr(*ptr, "padding-box");
+					break;
+				case BACKGROUND_CLIP_CONTENT_BOX:
+					*ptr += sprintfltr(*ptr, "content-box");
+					break;
+				}
+				break;
+			case CSS_PROP_BORDER_IMAGE_SLICE:
+			{
+				if (value == BORDER_IMAGE_SLICE_SET) {
+					uint32_t descriptor = *((uint32_t *) bytecode);
+					css_fixed vals[4];
+					uint32_t units[4];
+					bool fill = (descriptor & (1u << 16)) != 0;
+
+					ADVANCE(sizeof(descriptor));
+					for (uint32_t i = 0; i < 4; i++) {
+						vals[i] = *((css_fixed *) bytecode);
+						ADVANCE(sizeof(css_fixed));
+					}
+					for (uint32_t i = 0; i < 4; i++) {
+						units[i] = *((uint32_t *) bytecode);
+						ADVANCE(sizeof(uint32_t));
+					}
+
+					for (uint32_t i = 0; i < 4; i++) {
+						uint8_t type = (descriptor >> (i * 4)) & 0xf;
+						if (i != 0)
+							*ptr += sprintfltr(*ptr, " ");
+						if (type == CSS_BORDER_IMAGE_SLICE_NUMBER)
+							dump_number(vals[i], ptr);
+						else
+							dump_unit(vals[i], units[i], ptr);
+					}
+					if (fill)
+						*ptr += sprintfltr(*ptr, " fill");
+				}
+			}
+				break;
+			case CSS_PROP_BORDER_IMAGE_WIDTH:
+			{
+				if (value == BORDER_IMAGE_WIDTH_SET) {
+					uint32_t descriptor = *((uint32_t *) bytecode);
+					css_fixed vals[4];
+					uint32_t units[4];
+
+					ADVANCE(sizeof(descriptor));
+					for (uint32_t i = 0; i < 4; i++) {
+						vals[i] = *((css_fixed *) bytecode);
+						ADVANCE(sizeof(css_fixed));
+					}
+					for (uint32_t i = 0; i < 4; i++) {
+						units[i] = *((uint32_t *) bytecode);
+						ADVANCE(sizeof(uint32_t));
+					}
+
+					for (uint32_t i = 0; i < 4; i++) {
+						uint8_t type = (descriptor >> (i * 4)) & 0xf;
+						if (i != 0)
+							*ptr += sprintfltr(*ptr, " ");
+						switch (type) {
+						case CSS_BORDER_IMAGE_WIDTH_AUTO:
+							*ptr += sprintfltr(*ptr, "auto");
+							break;
+						case CSS_BORDER_IMAGE_WIDTH_NUMBER:
+							dump_number(vals[i], ptr);
+							break;
+						case CSS_BORDER_IMAGE_WIDTH_PERCENT:
+						case CSS_BORDER_IMAGE_WIDTH_LENGTH:
+							dump_unit(vals[i], units[i], ptr);
+							break;
+						}
+					}
+				}
+			}
+				break;
+			case CSS_PROP_BORDER_IMAGE_OUTSET:
+			{
+				if (value == BORDER_IMAGE_OUTSET_SET) {
+					uint32_t descriptor = *((uint32_t *) bytecode);
+					css_fixed vals[4];
+					uint32_t units[4];
+
+					ADVANCE(sizeof(descriptor));
+					for (uint32_t i = 0; i < 4; i++) {
+						vals[i] = *((css_fixed *) bytecode);
+						ADVANCE(sizeof(css_fixed));
+					}
+					for (uint32_t i = 0; i < 4; i++) {
+						units[i] = *((uint32_t *) bytecode);
+						ADVANCE(sizeof(uint32_t));
+					}
+
+					for (uint32_t i = 0; i < 4; i++) {
+						uint8_t type = (descriptor >> (i * 4)) & 0xf;
+						if (i != 0)
+							*ptr += sprintfltr(*ptr, " ");
+						if (type == CSS_BORDER_IMAGE_OUTSET_NUMBER)
+							dump_number(vals[i], ptr);
+						else
+							dump_unit(vals[i], units[i], ptr);
+					}
+				}
+			}
+				break;
+			case CSS_PROP_BORDER_IMAGE_REPEAT:
+			{
+				static const char *repeat_names[] = {
+					"stretch", "repeat", "round", "space"
+				};
+				uint32_t h = value & 0x3;
+				uint32_t v = (value >> 2) & 0x3;
+
+				*ptr += snprintf(*ptr, 32, "%s %s",
+						repeat_names[h], repeat_names[v]);
+			}
+				break;
+			case CSS_PROP_ASPECT_RATIO:
+				if (value == ASPECT_RATIO_AUTO) {
+					*ptr += sprintfltr(*ptr, "auto");
+				} else {
+					css_fixed numerator = *((css_fixed *) bytecode);
+					ADVANCE(sizeof(numerator));
+					css_fixed denominator = *((css_fixed *) bytecode);
+					ADVANCE(sizeof(denominator));
+					dump_number(numerator, ptr);
+					*ptr += sprintfltr(*ptr, " / ");
+					dump_number(denominator, ptr);
+				}
+				break;
 			case CSS_PROP_BORDER_TOP_COLOR:
 			case CSS_PROP_BORDER_RIGHT_COLOR:
 			case CSS_PROP_BORDER_BOTTOM_COLOR:
@@ -1025,6 +1170,7 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 				}
 				break;
 			case CSS_PROP_BACKGROUND_IMAGE:
+			case CSS_PROP_BORDER_IMAGE_SOURCE:
 			case CSS_PROP_CUE_AFTER:
 			case CSS_PROP_CUE_BEFORE:
 			case CSS_PROP_LIST_STYLE_IMAGE:
@@ -1046,6 +1192,12 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 				assert(BACKGROUND_IMAGE_URI ==
 						(enum op_background_image)
 						LIST_STYLE_IMAGE_URI);
+				assert(BACKGROUND_IMAGE_NONE ==
+						(enum op_background_image)
+						BORDER_IMAGE_SOURCE_NONE);
+				assert(BACKGROUND_IMAGE_URI ==
+						(enum op_background_image)
+						BORDER_IMAGE_SOURCE_URI);
 
 				switch (value) {
 				case BACKGROUND_IMAGE_NONE:
@@ -1063,6 +1215,19 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 							(int) lwc_string_length(he),
 							lwc_string_data(he));
 				}
+					break;
+				}
+				break;
+			case CSS_PROP_BACKGROUND_ORIGIN:
+				switch (value) {
+				case BACKGROUND_ORIGIN_BORDER_BOX:
+					*ptr += sprintfltr(*ptr, "border-box");
+					break;
+				case BACKGROUND_ORIGIN_PADDING_BOX:
+					*ptr += sprintfltr(*ptr, "padding-box");
+					break;
+				case BACKGROUND_ORIGIN_CONTENT_BOX:
+					*ptr += sprintfltr(*ptr, "content-box");
 					break;
 				}
 				break;
@@ -1578,6 +1743,23 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 				}
 					break;
 				case COLUMN_GAP_NORMAL:
+					*ptr += sprintfltr(*ptr, "normal");
+					break;
+				}
+				break;
+			case CSS_PROP_ROW_GAP:
+				switch (value) {
+				case ROW_GAP_SET:
+				{
+					uint32_t unit;
+					css_fixed val = *((css_fixed *) bytecode);
+					ADVANCE(sizeof(val));
+					unit = *((uint32_t *) bytecode);
+					ADVANCE(sizeof(unit));
+					dump_unit(val, unit, ptr);
+				}
+					break;
+				case ROW_GAP_NORMAL:
 					*ptr += sprintfltr(*ptr, "normal");
 					break;
 				}
@@ -2451,6 +2633,10 @@ void dump_bytecode(css_style *style, char **ptr, uint32_t depth)
 			case CSS_PROP_PADDING_RIGHT:
 			case CSS_PROP_PADDING_BOTTOM:
 			case CSS_PROP_PADDING_LEFT:
+			case CSS_PROP_BORDER_TOP_LEFT_RADIUS:
+			case CSS_PROP_BORDER_TOP_RIGHT_RADIUS:
+			case CSS_PROP_BORDER_BOTTOM_LEFT_RADIUS:
+			case CSS_PROP_BORDER_BOTTOM_RIGHT_RADIUS:
 			case CSS_PROP_PAUSE_AFTER:
 			case CSS_PROP_PAUSE_BEFORE:
 			case CSS_PROP_TEXT_INDENT:

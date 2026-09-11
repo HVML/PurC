@@ -735,6 +735,10 @@ pcintr_get_scope_variable(purc_coroutine_t cor, pcvdom_element_t elem,
 purc_variant_t
 pcintr_find_named_var(pcintr_stack_t stack, const char* name);
 
+int
+pcintr_update_existing_named_var(pcintr_stack_t stack, const char* name,
+        purc_variant_t value);
+
 bool
 pcintr_is_symbolized_var(const char *name);
 

@@ -10,6 +10,42 @@ overrides = {
     'properties': {}
 }
 
+overrides['get']['transform'] = '''\
+static inline uint32_t get_transform_count(const css_computed_style *style)
+{
+    return style->transform_count;
+}
+
+static inline const css_transform_function *get_transform_items(
+        const css_computed_style *style)
+{
+    return style->transforms;
+}
+
+static inline uint8_t get_transform(const css_computed_style *style,
+        const css_transform_function **items, uint32_t *count)
+{
+    uint32_t bits = (style->i.bits[TRANSFORM_INDEX] & TRANSFORM_MASK) >>
+            TRANSFORM_SHIFT;
+    if (items != NULL) *items = style->transforms;
+    if (count != NULL) *count = style->transform_count;
+    return (uint8_t)bits;
+}'''
+
+overrides['set']['transform'] = '''\
+static inline css_error set_transform(css_computed_style *style, uint8_t type,
+        uint32_t count, css_transform_function *items)
+{
+    css_transform_function *old = style->transforms;
+    uint32_t *bits = &style->i.bits[TRANSFORM_INDEX];
+    *bits = (*bits & ~TRANSFORM_MASK) |
+            (((uint32_t)type << TRANSFORM_SHIFT) & TRANSFORM_MASK);
+    style->transform_count = items != NULL ? count : 0;
+    style->transforms = items;
+    if (old != NULL && old != items) free(old);
+    return CSS_OK;
+}'''
+
 overrides['get']['clip'] = '''\
 static inline uint8_t get_clip(
 		const css_computed_style *style,
@@ -301,35 +337,20 @@ static inline css_error set_grid_template_rows(css_computed_style *style, uint8_
 }'''
 
 overrides['get']['text_shadow'] = '''\
-static inline uint8_t get_text_shadow(const css_computed_style *style,
-        css_fixed* text_shadow_h, css_unit* text_shadow_h_unit,
-        css_fixed* text_shadow_v, css_unit* text_shadow_v_unit,
-        css_fixed* text_shadow_blur, css_unit* text_shadow_blur_unit,
-        css_color* text_shadow_color)
+static inline uint8_t get_text_shadow(const css_computed_style *style)
 {
         uint32_t bits = style->i.bits[TEXT_SHADOW_INDEX];
         bits &= TEXT_SHADOW_MASK;
         bits >>= TEXT_SHADOW_SHIFT;
         
         /* 5bits: ttttt : type */
-        *text_shadow_h = style->i.text_shadow_h;
-        *text_shadow_h_unit = style->i.text_shadow_h_unit;
-        *text_shadow_v = style->i.text_shadow_v;
-        *text_shadow_v_unit = style->i.text_shadow_v_unit;
-        *text_shadow_blur = style->i.text_shadow_blur;
-        *text_shadow_blur_unit = style->i.text_shadow_blur_unit;
-        *text_shadow_color = style->i.text_shadow_color;
-        
         return (bits & 0x1f);
 }'''
 
 
 overrides['set']['text_shadow'] = '''\
 static inline css_error set_text_shadow(css_computed_style *style, uint8_t type,
-        css_fixed text_shadow_h, css_unit text_shadow_h_unit,
-        css_fixed text_shadow_v, css_unit text_shadow_v_unit,
-        css_fixed text_shadow_blur, css_unit text_shadow_blur_unit, 
-        css_color text_shadow_color)
+        css_computed_text_shadow_list *list)
 {
         uint32_t *bits;
         
@@ -339,15 +360,316 @@ static inline css_error set_text_shadow(css_computed_style *style, uint8_t type,
         *bits = (*bits & ~TEXT_SHADOW_MASK) | (((uint32_t)type & 0x1f) <<
                         TEXT_SHADOW_SHIFT);
 
-        style->i.text_shadow_h = text_shadow_h;
-        style->i.text_shadow_h_unit = text_shadow_h_unit;
-        style->i.text_shadow_v = text_shadow_v;
-        style->i.text_shadow_v_unit = text_shadow_v_unit;
-        style->i.text_shadow_blur = text_shadow_blur;
-        style->i.text_shadow_blur_unit = text_shadow_blur_unit;
-        style->i.text_shadow_color = text_shadow_color;
+        css_computed_text_shadow_list *old = style->text_shadows;
+        style->text_shadows = list;
+        if (old != NULL && old != list) free(old);
         
         return CSS_OK;
+}'''
+
+radius_corners = {
+    'border_top_left_radius': ('BORDER_TOP_LEFT_RADIUS', 0),
+    'border_top_right_radius': ('BORDER_TOP_RIGHT_RADIUS', 1),
+    'border_bottom_right_radius': ('BORDER_BOTTOM_RIGHT_RADIUS', 2),
+    'border_bottom_left_radius': ('BORDER_BOTTOM_LEFT_RADIUS', 3),
+}
+
+for radius_name, (radius_upper, radius_index) in radius_corners.items():
+    overrides['get'][radius_name] = '''\
+static inline uint8_t get_{name}(const css_computed_style *style,
+        css_fixed *x, css_unit *x_unit, css_fixed *y, css_unit *y_unit)
+{{
+    uint32_t bits = (style->i.bits[{upper}_INDEX] & {upper}_MASK) >>
+            {upper}_SHIFT;
+    const css_computed_corner_radius *corner = style->border_radii != NULL ?
+            &style->border_radii->corners[{index}] : NULL;
+    if (x) *x = corner ? corner->x : 0;
+    if (x_unit) *x_unit = corner ? corner->x_unit : CSS_UNIT_PX;
+    if (y) *y = corner ? corner->y : 0;
+    if (y_unit) *y_unit = corner ? corner->y_unit : CSS_UNIT_PX;
+    return (uint8_t) bits;
+}}'''.format(name=radius_name, upper=radius_upper, index=radius_index)
+
+    overrides['set'][radius_name] = '''\
+static inline css_error set_{name}(css_computed_style *style, uint8_t type,
+        css_fixed x, css_unit x_unit, css_fixed y, css_unit y_unit)
+{{
+    uint32_t *bits = &style->i.bits[{upper}_INDEX];
+    *bits = (*bits & ~{upper}_MASK) |
+            (((uint32_t) type << {upper}_SHIFT) & {upper}_MASK);
+    if (type == CSS_{upper}_SET && (x != 0 || y != 0 ||
+            x_unit == CSS_UNIT_CALC || y_unit == CSS_UNIT_CALC)) {{
+        if (style->border_radii == NULL) {{
+            style->border_radii = calloc(1, sizeof(*style->border_radii));
+            if (style->border_radii == NULL) return CSS_NOMEM;
+        }}
+        style->border_radii->corners[{index}].x = x;
+        style->border_radii->corners[{index}].x_unit = x_unit;
+        style->border_radii->corners[{index}].y = y;
+        style->border_radii->corners[{index}].y_unit = y_unit;
+    }} else if (style->border_radii != NULL) {{
+        memset(&style->border_radii->corners[{index}], 0,
+                sizeof(style->border_radii->corners[{index}]));
+        style->border_radii->corners[{index}].x_unit = CSS_UNIT_PX;
+        style->border_radii->corners[{index}].y_unit = CSS_UNIT_PX;
+        bool any = false;
+        for (uint32_t i = 0; i < 4; i++) {{
+            const css_computed_corner_radius *c = &style->border_radii->corners[i];
+            if (c->x != 0 || c->y != 0 || c->x_unit == CSS_UNIT_CALC ||
+                    c->y_unit == CSS_UNIT_CALC) {{ any = true; break; }}
+        }}
+        if (!any) {{ free(style->border_radii); style->border_radii = NULL; }}
+    }}
+    return CSS_OK;
+}}'''.format(name=radius_name, upper=radius_upper, index=radius_index)
+
+overrides['get']['box_shadow'] = '''\
+static inline uint32_t get_box_shadow_count(const css_computed_style *style)
+{
+    return style->box_shadow_count;
+}
+
+static inline const css_computed_box_shadow_item *get_box_shadow_items(
+        const css_computed_style *style)
+{
+    return style->box_shadow;
+}
+
+static inline uint8_t get_box_shadow(const css_computed_style *style,
+        css_fixed* box_shadow_offset_x, css_unit* box_shadow_offset_x_unit,
+        css_fixed* box_shadow_offset_y, css_unit* box_shadow_offset_y_unit,
+        css_fixed* box_shadow_blur, css_unit* box_shadow_blur_unit,
+        css_fixed* box_shadow_spread, css_unit* box_shadow_spread_unit,
+        css_color* box_shadow_color)
+{
+    uint32_t bits = style->i.bits[BOX_SHADOW_INDEX];
+    bits &= BOX_SHADOW_MASK;
+    bits >>= BOX_SHADOW_SHIFT;
+
+    if (style->box_shadow != NULL && style->box_shadow_count > 0) {
+        const css_computed_box_shadow_item *it = &style->box_shadow[0];
+        if (box_shadow_offset_x) *box_shadow_offset_x = it->offset_x;
+        if (box_shadow_offset_x_unit) *box_shadow_offset_x_unit = it->offset_x_unit;
+        if (box_shadow_offset_y) *box_shadow_offset_y = it->offset_y;
+        if (box_shadow_offset_y_unit) *box_shadow_offset_y_unit = it->offset_y_unit;
+        if (box_shadow_blur) *box_shadow_blur = it->blur;
+        if (box_shadow_blur_unit) *box_shadow_blur_unit = it->blur_unit;
+        if (box_shadow_spread) *box_shadow_spread = it->spread;
+        if (box_shadow_spread_unit) *box_shadow_spread_unit = it->spread_unit;
+        if (box_shadow_color) *box_shadow_color = it->color;
+    } else {
+        if (box_shadow_offset_x) *box_shadow_offset_x = 0;
+        if (box_shadow_offset_x_unit) *box_shadow_offset_x_unit = CSS_UNIT_PX;
+        if (box_shadow_offset_y) *box_shadow_offset_y = 0;
+        if (box_shadow_offset_y_unit) *box_shadow_offset_y_unit = CSS_UNIT_PX;
+        if (box_shadow_blur) *box_shadow_blur = 0;
+        if (box_shadow_blur_unit) *box_shadow_blur_unit = CSS_UNIT_PX;
+        if (box_shadow_spread) *box_shadow_spread = 0;
+        if (box_shadow_spread_unit) *box_shadow_spread_unit = CSS_UNIT_PX;
+        if (box_shadow_color) *box_shadow_color = 0;
+    }
+
+    return (uint8_t) bits;
+}'''
+
+overrides['set']['box_shadow'] = '''\
+static inline css_error set_box_shadow(css_computed_style *style, uint8_t type,
+        uint32_t count, css_computed_box_shadow_item *items)
+{
+    uint32_t *bits;
+    css_computed_box_shadow_item *old_items;
+
+    bits = &style->i.bits[BOX_SHADOW_INDEX];
+    old_items = style->box_shadow;
+
+    *bits = (*bits & ~BOX_SHADOW_MASK) |
+            (((uint32_t) type << BOX_SHADOW_SHIFT) & BOX_SHADOW_MASK);
+
+    style->box_shadow_count = (items != NULL) ? count : 0;
+    style->box_shadow = items;
+
+    if (old_items != NULL && old_items != items) {
+        free(old_items);
+    }
+
+    return CSS_OK;
+}'''
+
+overrides['get']['border_image_repeat'] = '''\
+static inline uint8_t get_border_image_repeat(const css_computed_style *style,
+        uint8_t *horizontal, uint8_t *vertical)
+{
+    uint32_t bits = style->i.bits[BORDER_IMAGE_REPEAT_INDEX];
+    bits &= BORDER_IMAGE_REPEAT_MASK;
+    bits >>= BORDER_IMAGE_REPEAT_SHIFT;
+
+    if ((bits & 0x1) == CSS_BORDER_IMAGE_REPEAT_SET) {
+        if (horizontal) *horizontal = (uint8_t) ((bits >> 1) & 0x3);
+        if (vertical) *vertical = (uint8_t) ((bits >> 3) & 0x3);
+    } else {
+        if (horizontal) *horizontal = CSS_BORDER_IMAGE_REPEAT_STRETCH;
+        if (vertical) *vertical = CSS_BORDER_IMAGE_REPEAT_STRETCH;
+    }
+
+    return (uint8_t) (bits & 0x1);
+}'''
+
+overrides['set']['border_image_repeat'] = '''\
+static inline css_error set_border_image_repeat(css_computed_style *style,
+        uint8_t type, uint8_t horizontal, uint8_t vertical)
+{
+    uint32_t *bits = &style->i.bits[BORDER_IMAGE_REPEAT_INDEX];
+    uint32_t packed = ((uint32_t) type & 0x1);
+
+    if (type == CSS_BORDER_IMAGE_REPEAT_SET) {
+        packed |= (((uint32_t) horizontal & 0x3) << 1);
+        packed |= (((uint32_t) vertical & 0x3) << 3);
+    }
+
+    *bits = (*bits & ~BORDER_IMAGE_REPEAT_MASK) |
+            ((packed << BORDER_IMAGE_REPEAT_SHIFT) & BORDER_IMAGE_REPEAT_MASK);
+    return CSS_OK;
+}'''
+
+overrides['get']['border_image_slice'] = '''\
+static inline uint8_t get_border_image_slice(const css_computed_style *style,
+        css_computed_border_image_slice_data *slice)
+{
+    uint32_t bits = style->i.bits[BORDER_IMAGE_SLICE_INDEX];
+    bits &= BORDER_IMAGE_SLICE_MASK;
+    bits >>= BORDER_IMAGE_SLICE_SHIFT;
+
+    if (slice != NULL) {
+        slice->fill = style->i.border_image_slice_fill != 0;
+        for (int i = 0; i < 4; i++) {
+            slice->values[i].type = style->i.border_image_slice_types[i];
+            slice->values[i].value = style->i.border_image_slice_values[i];
+            slice->values[i].unit = style->i.border_image_slice_units[i];
+        }
+    }
+
+    return (uint8_t) (bits & 0x1);
+}'''
+
+overrides['set']['border_image_slice'] = '''\
+static inline css_error set_border_image_slice(css_computed_style *style,
+        uint8_t type, const css_computed_border_image_slice_data *slice)
+{
+    uint32_t *bits = &style->i.bits[BORDER_IMAGE_SLICE_INDEX];
+
+    *bits = (*bits & ~BORDER_IMAGE_SLICE_MASK) |
+            ((((uint32_t) type & 0x1) << BORDER_IMAGE_SLICE_SHIFT) &
+             BORDER_IMAGE_SLICE_MASK);
+
+    style->i.border_image_slice_fill = 0;
+    for (int i = 0; i < 4; i++) {
+        style->i.border_image_slice_types[i] = 0;
+        style->i.border_image_slice_values[i] = 0;
+        style->i.border_image_slice_units[i] = CSS_UNIT_PX;
+    }
+
+    if (type == CSS_BORDER_IMAGE_SLICE_SET && slice != NULL) {
+        style->i.border_image_slice_fill = slice->fill ? 1 : 0;
+        for (int i = 0; i < 4; i++) {
+            style->i.border_image_slice_types[i] = slice->values[i].type;
+            style->i.border_image_slice_values[i] = slice->values[i].value;
+            style->i.border_image_slice_units[i] = slice->values[i].unit;
+        }
+    }
+
+    return CSS_OK;
+}'''
+
+overrides['get']['border_image_width'] = '''\
+static inline uint8_t get_border_image_width(const css_computed_style *style,
+        css_computed_border_image_width_data *width)
+{
+    uint32_t bits = style->i.bits[BORDER_IMAGE_WIDTH_INDEX];
+    bits &= BORDER_IMAGE_WIDTH_MASK;
+    bits >>= BORDER_IMAGE_WIDTH_SHIFT;
+
+    if (width != NULL) {
+        for (int i = 0; i < 4; i++) {
+            width->values[i].type = style->i.border_image_width_types[i];
+            width->values[i].value = style->i.border_image_width_values[i];
+            width->values[i].unit = style->i.border_image_width_units[i];
+        }
+    }
+
+    return (uint8_t) (bits & 0x1);
+}'''
+
+overrides['set']['border_image_width'] = '''\
+static inline css_error set_border_image_width(css_computed_style *style,
+        uint8_t type, const css_computed_border_image_width_data *width)
+{
+    uint32_t *bits = &style->i.bits[BORDER_IMAGE_WIDTH_INDEX];
+
+    *bits = (*bits & ~BORDER_IMAGE_WIDTH_MASK) |
+            ((((uint32_t) type & 0x1) << BORDER_IMAGE_WIDTH_SHIFT) &
+             BORDER_IMAGE_WIDTH_MASK);
+
+    for (int i = 0; i < 4; i++) {
+        style->i.border_image_width_types[i] = 0;
+        style->i.border_image_width_values[i] = 0;
+        style->i.border_image_width_units[i] = CSS_UNIT_PX;
+    }
+
+    if (type == CSS_BORDER_IMAGE_WIDTH_SET && width != NULL) {
+        for (int i = 0; i < 4; i++) {
+            style->i.border_image_width_types[i] = width->values[i].type;
+            style->i.border_image_width_values[i] = width->values[i].value;
+            style->i.border_image_width_units[i] = width->values[i].unit;
+        }
+    }
+
+    return CSS_OK;
+}'''
+
+overrides['get']['border_image_outset'] = '''\
+static inline uint8_t get_border_image_outset(const css_computed_style *style,
+        css_computed_border_image_outset_data *outset)
+{
+    uint32_t bits = style->i.bits[BORDER_IMAGE_OUTSET_INDEX];
+    bits &= BORDER_IMAGE_OUTSET_MASK;
+    bits >>= BORDER_IMAGE_OUTSET_SHIFT;
+
+    if (outset != NULL) {
+        for (int i = 0; i < 4; i++) {
+            outset->values[i].type = style->i.border_image_outset_types[i];
+            outset->values[i].value = style->i.border_image_outset_values[i];
+            outset->values[i].unit = style->i.border_image_outset_units[i];
+        }
+    }
+
+    return (uint8_t) (bits & 0x1);
+}'''
+
+overrides['set']['border_image_outset'] = '''\
+static inline css_error set_border_image_outset(css_computed_style *style,
+        uint8_t type, const css_computed_border_image_outset_data *outset)
+{
+    uint32_t *bits = &style->i.bits[BORDER_IMAGE_OUTSET_INDEX];
+
+    *bits = (*bits & ~BORDER_IMAGE_OUTSET_MASK) |
+            ((((uint32_t) type & 0x1) << BORDER_IMAGE_OUTSET_SHIFT) &
+             BORDER_IMAGE_OUTSET_MASK);
+
+    for (int i = 0; i < 4; i++) {
+        style->i.border_image_outset_types[i] = 0;
+        style->i.border_image_outset_values[i] = 0;
+        style->i.border_image_outset_units[i] = CSS_UNIT_PX;
+    }
+
+    if (type == CSS_BORDER_IMAGE_OUTSET_SET && outset != NULL) {
+        for (int i = 0; i < 4; i++) {
+            style->i.border_image_outset_types[i] = outset->values[i].type;
+            style->i.border_image_outset_values[i] = outset->values[i].value;
+            style->i.border_image_outset_units[i] = outset->values[i].unit;
+        }
+    }
+
+    return CSS_OK;
 }'''
 
 overrides['get']['stroke_dasharray'] = '''\

@@ -47,7 +47,7 @@ css_error css__parse_grid_row_end(css_language *c,
 	}
 
 	*ctx = orig_ctx;
-	error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length, &unit);
+	error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &length, &unit, result);
 	if (error != CSS_OK) {
 		*ctx = orig_ctx;
 		return error;

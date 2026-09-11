@@ -14,6 +14,7 @@ add_definitions(-DBUILDING_LINUX__=1)
 add_definitions(-DPURC_LIBEXEC_DIR="${LIBEXEC_INSTALL_DIR}")
 
 find_package(ZLIB 1.2.0 REQUIRED)
+find_package(PNG REQUIRED)
 find_package(GLIB 2.44.0 REQUIRED COMPONENTS gio gio-unix gmodule gobject)
 find_package(Threads REQUIRED)
 find_package(BISON 3.0 REQUIRED)

@@ -17,7 +17,7 @@
 css_error css__cascade_border_right_width(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_border_width(opv, style, state, set_border_right_width);
+	return css__cascade_border_width(opv, style, state, set_border_right_width, get_border_right_width);
 }
 
 css_error css__set_border_right_width_from_hint(const css_hint *hint,

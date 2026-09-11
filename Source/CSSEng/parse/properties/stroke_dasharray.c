@@ -67,7 +67,7 @@ css_error css__parse_stroke_dasharray_impl(css_language *c,
                 return CSS_INVALID;
             }
 
-            error = css__parse_unit_specifier(c, vector, &last_ctx, UNIT_PX, &length, &unit);
+            error = css__parse_unit_specifier(c, vector, &last_ctx, UNIT_PX, &length, &unit, result);
             if (error != CSS_OK)
             {
                 *ctx = orig_ctx;

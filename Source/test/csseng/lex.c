@@ -4,7 +4,7 @@
 #include <parserutils/charset/utf8.h>
 #include <parserutils/input/inputstream.h>
 
-#include <libcss/libcss.h>
+#include <csseng.h>
 
 #include "charset/detect.h"
 #include "utils/utils.h"
@@ -194,4 +194,3 @@ int main(int argc, char **argv)
 
 	return 0;
 }
-

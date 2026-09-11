@@ -55,7 +55,7 @@ APPEND_ALL_SOURCE_FILES_IN_DIRLIST(CSSEng_SOURCES "${CSSEng_PLATFORM_INDEPENDENT
 
 list(REMOVE_ITEM CSSEng_SOURCES
     "parse/properties/animation.c"
-    "parse/properties/calc.c"
+    "parse/properties/box_shadow.c"
     "parse/properties/color.c"
     "parse/properties/container.c"
     "parse/properties/custom_property.c"
@@ -67,6 +67,10 @@ list(REMOVE_ITEM CSSEng_SOURCES
 
 # TODO: List the source files individually.
 list(APPEND CSSEng_SOURCES
+    "parse/properties/box_shadow.c"
+    "parse/properties/custom_property.c"
+    "parse/properties/border_radius.c"
+    "parse/properties/border_image.c"
 )
 
 # Put the CXX source files which can be unified in `Sources.txt`

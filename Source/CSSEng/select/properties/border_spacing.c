@@ -14,6 +14,9 @@
 #include "select/properties/properties.h"
 #include "select/properties/helpers.h"
 
+#include <string.h>
+#include "parse/language.h"   /* for css__calc_deep_copy, css__calc_destroy */
+
 css_error css__cascade_border_spacing(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
@@ -41,8 +44,63 @@ css_error css__cascade_border_spacing(uint32_t opv, css_style *style,
 
 	if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
 			isInherit(opv))) {
+		/* For calc(): reclaim old trees, then transfer_calc() copies the
+		 * new trees into computed and returns the computed-local calc_index.
+		 * Store this index for each operand that uses calc(). */
+		css_fixed stored_hlength = hlength;
+		css_fixed stored_vlength = vlength;
+		
+		if (hunit == CSS_UNIT_CALC) {
+			/* Reclaim old H calc tree */
+			{
+				css_fixed old_h;
+				css_unit old_hu;
+				css_fixed old_v;
+				css_unit old_vu;
+				uint8_t old_type = get_border_spacing(state->computed,
+						&old_h, &old_hu, &old_v, &old_vu);
+				(void)old_type;
+				if (old_hu == CSS_UNIT_CALC &&
+						(uint32_t)old_h < state->computed->calc_expression_count) {
+					css_calc_node *old_tree =
+						state->computed->calc_expressions[(uint32_t)old_h];
+					if (old_tree != NULL) {
+						css__calc_destroy(old_tree);
+						state->computed->calc_expressions[(uint32_t)old_h] = NULL;
+					}
+				}
+			}
+			stored_hlength = (css_fixed)css__cascade_transfer_calc(style, state, opv, hlength);
+			if ((uint32_t)stored_hlength == UINT32_MAX)
+				return CSS_INVALID;
+		}
+		if (vunit == CSS_UNIT_CALC) {
+			/* Reclaim old V calc tree */
+			{
+				css_fixed old_h;
+				css_unit old_hu;
+				css_fixed old_v;
+				css_unit old_vu;
+				uint8_t old_type = get_border_spacing(state->computed,
+						&old_h, &old_hu, &old_v, &old_vu);
+				(void)old_type;
+				if (old_vu == CSS_UNIT_CALC &&
+						(uint32_t)old_v < state->computed->calc_expression_count) {
+					css_calc_node *old_tree =
+						state->computed->calc_expressions[(uint32_t)old_v];
+					if (old_tree != NULL) {
+						css__calc_destroy(old_tree);
+						state->computed->calc_expressions[(uint32_t)old_v] = NULL;
+					}
+				}
+			}
+			stored_vlength = (css_fixed)css__cascade_transfer_calc(style, state, opv, vlength);
+			if ((uint32_t)stored_vlength == UINT32_MAX)
+				return CSS_INVALID;
+		}
+		
 		return set_border_spacing(state->computed, value,
-				hlength, hunit, vlength, vunit);
+				stored_hlength, hunit, stored_vlength, vunit);
 	}
 
 	return CSS_OK;
@@ -68,13 +126,67 @@ css_error css__compose_border_spacing(const css_computed_style *parent,
 {
 	css_fixed hlength = 0, vlength = 0;
 	css_unit hunit = CSS_UNIT_PX, vunit = CSS_UNIT_PX;
-	uint8_t type = get_border_spacing(child, &hlength, &hunit,
-			&vlength, &vunit);
+	uint8_t type = CSS_BORDER_SPACING_INHERIT;
+	const css_computed_style *src = NULL;
 
-	if (type == CSS_BORDER_SPACING_INHERIT) {
-		type = get_border_spacing(parent,
-				&hlength, &hunit, &vlength, &vunit);
+	/* Determine source: child first, then parent (mirrors compose convention) */
+	if (child != NULL) {
+		type = get_border_spacing(child, &hlength, &hunit,
+				&vlength, &vunit);
+		if (type != CSS_BORDER_SPACING_INHERIT) {
+			src = child;
+		}
+	}
+	if (src == NULL && parent != NULL) {
+		type = get_border_spacing(parent, &hlength, &hunit,
+				&vlength, &vunit);
+		if (type != CSS_BORDER_SPACING_INHERIT) {
+			src = parent;
+		}
 	}
 
-	return set_border_spacing(result, type, hlength, hunit, vlength, vunit);
+	/* Remap calc() expression trees from source into result.
+	 * The compose callback copies the scalar (type, length, unit) from
+	 * the source style, but calc_index values in the length field are
+	 * only valid in the source's calc_expressions array. Deep-copy the
+	 * trees into result's calc_expressions and update the indices here
+	 * so that result is self-contained (no dependency on source trees). */
+	if (src != NULL) {
+		/* Helper lambda-like block: remap a single calc operand */
+		#define REMAP_BS_CALC(val, unit_val) \
+			do { \
+				if (unit_val == CSS_UNIT_CALC) { \
+					uint32_t old_idx = (uint32_t)(val); \
+					if (old_idx < src->calc_expression_count && \
+							src->calc_expressions[old_idx] != NULL) { \
+						css_calc_node *copy = css__calc_deep_copy( \
+								src->calc_expressions[old_idx]); \
+						if (copy != NULL) { \
+							uint32_t slot = result->calc_expression_count; \
+							uint32_t new_count = slot + 1; \
+							css_calc_node **new_arr = realloc( \
+									result->calc_expressions, \
+									new_count * sizeof(css_calc_node *)); \
+							if (new_arr != NULL) { \
+								result->calc_expressions = new_arr; \
+								result->calc_expression_count = new_count; \
+								new_arr[slot] = NULL; \
+								result->calc_expressions[slot] = copy; \
+								(val) = (css_fixed)slot; \
+							} else { \
+								css__calc_destroy(copy); \
+							} \
+						} \
+					} \
+				} \
+			} while(0)
+
+		REMAP_BS_CALC(hlength, hunit);
+		REMAP_BS_CALC(vlength, vunit);
+
+		#undef REMAP_BS_CALC
+	}
+
+	return set_border_spacing(result, type,
+			hlength, hunit, vlength, vunit);
 }

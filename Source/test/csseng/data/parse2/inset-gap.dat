@@ -1,0 +1,120 @@
+#data
+* { inset: 10px; }
+#errors
+#expected
+| *
+|  top: 10px
+|  right: 10px
+|  bottom: 10px
+|  left: 10px
+#reset
+
+#data
+* { inset: 10px 20%; }
+#errors
+#expected
+| *
+|  top: 10px
+|  right: 20%
+|  bottom: 10px
+|  left: 20%
+#reset
+
+#data
+* { inset: 1px 2px auto; }
+#errors
+#expected
+| *
+|  top: 1px
+|  right: 2px
+|  bottom: auto
+|  left: 2px
+#reset
+
+#data
+* { inset: -1px 2px 3% auto; }
+#errors
+#expected
+| *
+|  top: -1px
+|  right: 2px
+|  bottom: 3%
+|  left: auto
+#reset
+
+#data
+* { inset: inherit; }
+#errors
+#expected
+| *
+|  top: inherit
+|  right: inherit
+|  bottom: inherit
+|  left: inherit
+#reset
+
+#data
+* { inset: 1px 2px 3px 4px 5px; }
+#errors
+#expected
+| *
+#reset
+
+#data
+* { gap: 10px; }
+#errors
+#expected
+| *
+|  row-gap: 10px
+|  column-gap: 10px
+#reset
+
+#data
+* { gap: 8px 16px; }
+#errors
+#expected
+| *
+|  row-gap: 8px
+|  column-gap: 16px
+#reset
+
+#data
+* { gap: normal; }
+#errors
+#expected
+| *
+|  row-gap: normal
+|  column-gap: normal
+#reset
+
+#data
+* { gap: normal 10px; }
+#errors
+#expected
+| *
+|  row-gap: normal
+|  column-gap: 10px
+#reset
+
+#data
+* { gap: 10px normal; }
+#errors
+#expected
+| *
+|  row-gap: 10px
+|  column-gap: normal
+#reset
+
+#data
+* { gap: -1px; }
+#errors
+#expected
+| *
+#reset
+
+#data
+* { gap: 1px 2px 3px; }
+#errors
+#expected
+| *
+#reset

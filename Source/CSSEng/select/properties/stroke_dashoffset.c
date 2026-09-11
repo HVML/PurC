@@ -18,7 +18,7 @@
 css_error css__cascade_stroke_dashoffset(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_stroke_dashoffset);
+	return css__cascade_length_auto(opv, style, state, set_stroke_dashoffset, get_stroke_dashoffset);
 }
 
 css_error css__set_stroke_dashoffset_from_hint(const css_hint *hint,

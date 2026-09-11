@@ -17,7 +17,7 @@
 css_error css__cascade_grid_row_end(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_grid_row_end);
+	return css__cascade_length_auto(opv, style, state, set_grid_row_end, get_grid_row_end);
 }
 
 css_error css__set_grid_row_end_from_hint(const css_hint *hint,
@@ -40,7 +40,7 @@ css_error css__compose_grid_row_end(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_grid_row_end(child, &length, &unit);
 
-	if (type == CSS_WIDTH_INHERIT) {
+	if (type == CSS_GRID_ROW_END_INHERIT) {
 		type = get_grid_row_end(parent, &length, &unit);
 	}
 

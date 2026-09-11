@@ -85,7 +85,7 @@ css_error css__parse_elevation(css_language *c,
 		value = ELEVATION_LOWER;
 	} else {
 		error = css__parse_unit_specifier(c, vector, ctx, UNIT_DEG,
-				&length, &unit);
+				&length, &unit, result);
 		if (error != CSS_OK) {
 			*ctx = orig_ctx;
 			return error;

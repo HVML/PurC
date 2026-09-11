@@ -1,0 +1,67 @@
+#data
+* { background-clip: content-box; }
+#errors
+#expected
+| *
+|  background-clip: content-box
+#reset
+
+#data
+* { background-origin: border-box; }
+#errors
+#expected
+| *
+|  background-origin: border-box
+#reset
+
+#data
+* { border-image-source: url(border.png); }
+#errors
+#expected
+| *
+|  border-image-source: url('border.png')
+#reset
+
+#data
+* { border-image-slice: 10 20 30 40 fill; }
+#errors
+#expected
+| *
+|  border-image-slice: 10 20 30 40 fill
+#reset
+
+#data
+* { border-image-width: auto 2 3px 4%; }
+#errors
+#expected
+| *
+|  border-image-width: auto 2 3px 4%
+#reset
+
+#data
+* { border-image-outset: 1 2px 3 4px; }
+#errors
+#expected
+| *
+|  border-image-outset: 1 2px 3 4px
+#reset
+
+#data
+* { border-image-repeat: round space; }
+#errors
+#expected
+| *
+|  border-image-repeat: round space
+#reset
+
+#data
+* { border-image: url(border.png) 10 fill / 2 / 3 round space; }
+#errors
+#expected
+| *
+|  border-image-source: url('border.png')
+|  border-image-slice: 10 10 10 10 fill
+|  border-image-width: 2 2 2 2
+|  border-image-outset: 3 3 3 3
+|  border-image-repeat: round space
+#reset

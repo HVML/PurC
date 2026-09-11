@@ -2,6 +2,11 @@ set_property(DIRECTORY . PROPERTY FOLDER "QuickJS")
 
 include(PurCCommon)
 
+# Standalone QuickJS tools (qjsc, qjs). qjsc is a build-time host tool used to
+# generate repl.c, so it cannot run on the build host when cross-compiling.
+# Disable them unless you actually need the standalone tools.
+option(ENABLE_QUICKJS_TOOLS "Build the standalone QuickJS tools (qjsc and qjs)" OFF)
+
 set(QuickJS_DIR "${THIRDPARTY_DIR}/quickjs")
 set(QuickJS_DERIVED_SOURCES_DIR "${CMAKE_BINARY_DIR}/DerivedSources/QuickJS")
 
@@ -61,6 +66,8 @@ endif ()
 
 set(QuickJS_LIBRARIES
     -lm
+    -lpthread
+    -ldl
 )
 
 PURC_COMPUTE_SOURCES(QuickJS)
@@ -71,6 +78,7 @@ install(FILES ${QuickJS_INSTALLED_HEADERS}
         DESTINATION "${HEADER_INSTALL_DIR}/purc"
 )
 
+if (ENABLE_QUICKJS_TOOLS)
 PURC_EXECUTABLE_DECLARE(qjsc)
 PURC_EXECUTABLE(qjsc)
 
@@ -133,4 +141,5 @@ set_target_properties(qjs PROPERTIES
 )
 
 install(TARGETS qjs DESTINATION "${EXEC_INSTALL_DIR}/")
+endif ()
 

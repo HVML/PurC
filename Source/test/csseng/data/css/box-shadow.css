@@ -1,0 +1,60 @@
+/* CSS3.0 Box-Shadow Property Test Cases */
+/* Test 1: Basic syntax - 2 values (offset-x, offset-y) */
+.test-basic-2 { box-shadow: 10px 10px; }
+
+/* Test 2: Basic syntax - 3 values (offset-x, offset-y, blur) */
+.test-basic-3 { box-shadow: 10px 10px 5px; }
+
+/* Test 3: Basic syntax - 4 values (offset-x, offset-y, blur, spread) */
+.test-basic-4 { box-shadow: 10px 10px 5px 2px; }
+
+/* Test 4: With color */
+.test-color { box-shadow: 10px 10px 5px #888; }
+
+/* Test 5: inset keyword at beginning */
+.test-inset-prefix { box-shadow: inset 10px 10px 5px #888; }
+
+/* Test 6: inset keyword at end */
+.test-inset-suffix { box-shadow: 10px 10px 5px #888 inset; }
+
+/* Test 7: none keyword */
+.test-none { box-shadow: none; }
+
+/* Test 8: inherit keyword */
+.test-inherit { box-shadow: inherit; }
+
+/* Test 9: Multiple shadows (2 layers) */
+.test-multiple-2 { box-shadow: 10px 10px 5px #888, 5px 5px 3px #444; }
+
+/* Test 10: Multiple shadows (3 layers) */
+.test-multiple-3 { box-shadow: 10px 10px 5px #888, 5px 5px 3px #444, 2px 2px 1px #222; }
+
+/* Test 11: em units */
+.test-em { box-shadow: 1em 1em 0.5em 0.2em rgba(0,0,0,0.5); }
+
+/* Test 12: rem units */
+.test-rem { box-shadow: 1rem 1rem 0.5rem #888; }
+
+/* Test 13: rgb color */
+.test-rgb { box-shadow: 10px 10px 5px rgb(136,136,136); }
+
+/* Test 14: rgba color */
+.test-rgba { box-shadow: 10px 10px 5px rgba(136,136,136,0.5); }
+
+/* Test 15: hsl color */
+.test-hsl { box-shadow: 10px 10px 5px hsl(0,0%,53%); }
+
+/* Test 16: hsla color */
+.test-hsla { box-shadow: 10px 10px 5px hsla(0,0%,53%,0.5); }
+
+/* Test 17: Named color */
+.test-named { box-shadow: 10px 10px 5px red; }
+
+/* Test 18: Zero values */
+.test-zero { box-shadow: 0 0 0 0 transparent; }
+
+/* Test 19: Negative offsets */
+.test-negative { box-shadow: -10px -10px 5px #888; }
+
+/* Test 20: Complex combination */
+.test-complex { box-shadow: inset 2em 1em 0.5em 1px rgba(0,0,0,0.3), -5px -5px 10px #fff inset; }

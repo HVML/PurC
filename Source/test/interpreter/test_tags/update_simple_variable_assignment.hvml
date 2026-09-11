@@ -1,0 +1,18 @@
+#!/usr/bin/purc
+
+# RESULT: [2,"Bob",false]
+
+<!DOCTYPE hvml SYSTEM 'v: MATH'>
+<hvml target="void">
+    <body>
+        <init as="count" with="1" />
+        <init as="name" with="Alice" />
+        <init as="enabled" with="true" />
+
+        <update on="$count" with="2" />
+        <update on="$name" with="Bob" />
+        <update on="$enabled" with="false" />
+
+        <exit with="[$count, $name, $enabled]" />
+    </body>
+</hvml>

@@ -12,7 +12,9 @@ unknown-properties.dat		Unknown property tests
 bgpos.dat			Illegal background-position values
 au.dat				Aural property tests
 bg.dat				Background property tests
+background-border-image.dat	Background clip/origin and border-image tests
 border.dat			Border property tests
+border-radius.dat		Border radius shorthand tests
 font.dat			Font property tests
 list.dat			List property tests
 margin.dat			Margin property tests
@@ -21,6 +23,8 @@ overflow.dat			Overflow property tests
 padding.dat			Padding property tests
 multicol.dat			Multi-column layout property tests
 flexbox.dat			Flexbox properties and shorthands tests
+aspect-ratio.dat		Aspect ratio property tests
+inset-gap.dat			Inset and gap shorthand tests
 grid.dat				Grid layout property tests
 units.dat			Length unit tests
 dodgy-media-block.dat		Media block with incomplete ruleset

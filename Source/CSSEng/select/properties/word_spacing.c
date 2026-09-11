@@ -17,7 +17,7 @@
 css_error css__cascade_word_spacing(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_normal(opv, style, state, set_word_spacing);
+	return css__cascade_length_normal(opv, style, state, set_word_spacing, get_word_spacing);
 }
 
 css_error css__set_word_spacing_from_hint(const css_hint *hint,

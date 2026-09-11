@@ -90,7 +90,7 @@ css_error css__parse_border_width(css_language *c,
 		} else {
 			side_val[side_count] = BORDER_WIDTH_SET;
 
-			error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &side_length[side_count], &side_unit[side_count]);
+			error = css__parse_unit_specifier(c, vector, ctx, UNIT_PX, &side_length[side_count], &side_unit[side_count], result);
 			if (error == CSS_OK) {
 				if (side_unit[side_count] == UNIT_PCT ||
 				    side_unit[side_count] & UNIT_ANGLE ||

@@ -181,7 +181,21 @@ parserutils_error parserutils_inputstream_append(
 		return PARSERUTILS_OK;
 	}
 
-	return parserutils_buffer_append(s->raw, data, len);
+	parserutils_error error = parserutils_buffer_append(s->raw, data, len);
+	if (error != PARSERUTILS_OK)
+		return error;
+
+	/* Pre-grow the utf8 buffer to match the raw buffer size.
+	 * This ensures that the entire stylesheet can be processed
+	 * in a single buffer without shifting (memmove) or realloc,
+	 * which would invalidate token data pointers. */
+	while (s->public.utf8->allocated < s->raw->length) {
+		error = parserutils_buffer_grow(s->public.utf8);
+		if (error != PARSERUTILS_OK)
+			return error;
+	}
+
+	return PARSERUTILS_OK;
 }
 
 /**

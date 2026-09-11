@@ -43,6 +43,7 @@ typedef enum css_node_flags {
 	CSS_NODE_FLAGS_TAINT_PSEUDO_CLASS   = (1 <<  7),
 	CSS_NODE_FLAGS_TAINT_ATTRIBUTE      = (1 <<  8),
 	CSS_NODE_FLAGS_TAINT_SIBLING        = (1 <<  9),
+	CSS_NODE_FLAGS_OWNS_BLOOM           = (1 << 10),
 	CSS_NODE_FLAGS__PSEUDO_CLASSES_MASK =
 			(CSS_NODE_FLAGS_PSEUDO_CLASS_ACTIVE |
 			 CSS_NODE_FLAGS_PSEUDO_CLASS_FOCUS  |
@@ -87,6 +88,10 @@ typedef struct css_select_state {
 	struct css_node_data *node_data;	/* Data we'll store on node */
 
 	prop_state props[CSS_N_PROPERTIES][CSS_PSEUDO_ELEMENT_COUNT];
+
+	uint32_t *var_ref_specificity;
+	uint8_t *var_ref_origin;
+	uint8_t *var_ref_important;
 } css_select_state;
 
 struct css_element_selector {
@@ -103,5 +108,5 @@ static inline void advance_bytecode(css_style *style, uint32_t n_bytes)
 bool css__outranks_existing(uint16_t op, bool important,
 		css_select_state *state, bool inherit);
 
-#endif
 
+#endif

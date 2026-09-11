@@ -319,7 +319,7 @@ void output_length_unit(FILE *outputf, struct keyval *parseid, struct keyval_lis
         "\t\tcss_fixed length = 0;\n"
         "\t\tuint32_t unit = 0;\n"
         "\t\t*ctx = orig_ctx;\n\n"
-        "\t\terror = css__parse_unit_specifier(c, vector, ctx, %s, &length, &unit);\n"
+        "\t\terror = css__parse_unit_specifier(c, vector, ctx, %s, &length, &unit, result);\n"
         "\t\tif (error != CSS_OK) {\n"
         "\t\t\t*ctx = orig_ctx;\n"
         "\t\t\treturn error;\n"

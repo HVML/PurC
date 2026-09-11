@@ -73,6 +73,7 @@ struct ctxt_for_update {
 
     enum VIA                      via;
     purc_variant_t                on;
+    struct pcvcm_node            *on_vcm;
     purc_variant_t                to;
     purc_variant_t                at;
     purc_variant_t                from;
@@ -540,8 +541,12 @@ update_variant_object(purc_variant_t dst, purc_variant_t src,
                     break;
                 }
             } end_foreach;
+
             if (ok_all) {
                 ret = 0;
+            }
+            else {
+                purc_set_error(PURC_ERROR_INVALID_VALUE);
             }
         }
         break;
@@ -1132,6 +1137,7 @@ update_variant_set(purc_variant_t dst, purc_variant_t src,
             if (purc_variant_is_object(src)) {
                 purc_variant_t w = prepare_value_for_write(src);
                 if (w == PURC_VARIANT_INVALID) {
+                    purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
                     break;
                 }
                 ssize_t r = purc_variant_set_add(dst, w, PCVRNT_CR_METHOD_OVERWRITE);
@@ -1158,7 +1164,8 @@ update_variant_set(purc_variant_t dst, purc_variant_t src,
                     ret = 0;
                 }
             }
-            else {
+            
+            if(ret == -1) {
                 purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
             }
         }
@@ -1601,7 +1608,6 @@ update_set(pcintr_coroutine_t co, struct pcintr_stack_frame *frame,
         bool wholly)
 {
     UNUSED_PARAM(attr_op_eval);
-    UNUSED_PARAM(co);
     struct ctxt_for_update *ctxt;
     ctxt = (struct ctxt_for_update*)frame->ctxt;
     struct pcvdom_element *element = frame->pos;
@@ -2242,6 +2248,58 @@ process(pcintr_coroutine_t co, struct pcintr_stack_frame *frame,
     size_t nr_array = 0;
     int ret = -1;
 
+    /*
+     * A direct named variable which holds a scalar is an assignable target.
+     * Keep containers on the existing in-place update path, and keep string
+     * literals on the existing CSS selector path.
+     */
+    if (!pos && ctxt->on_vcm &&
+            ctxt->on_vcm->type == PCVCM_NODE_TYPE_FUNC_GET_VARIABLE &&
+            !purc_variant_is_container(on) &&
+            !purc_variant_is_native(on) &&
+            action == UPDATE_ACTION_DISPLACE) {
+        struct pcvcm_node *name_node = pcvcm_node_first_child(ctxt->on_vcm);
+        size_t nr_name = 0;
+        char *serialized = name_node ?
+            pcvcm_node_serialize(name_node, &nr_name) : NULL;
+        if (serialized) {
+            char *name = serialized;
+            if (nr_name > 0 &&
+                    (name[nr_name - 1] == '\'' || name[nr_name - 1] == '"')) {
+                name[--nr_name] = '\0';
+            }
+            if (nr_name > 0 && (name[0] == '\'' || name[0] == '"')) {
+                name++;
+                nr_name--;
+            }
+
+            if (nr_name > 0 && !pcintr_is_symbolized_var(name) &&
+                    name[0] != '#') {
+                purc_variant_t value = attr_op_eval(on, src);
+                if (value == PURC_VARIANT_INVALID) {
+                    free(serialized);
+                    goto out;
+                }
+                if (!purc_variant_is_container(value) &&
+                        !purc_variant_is_native(value)) {
+                    ret = pcintr_update_existing_named_var(&co->stack, name,
+                            value);
+                    if (ret == 0) {
+                        pcintr_set_result_var(frame, value);
+                    }
+                    purc_variant_unref(value);
+                    free(serialized);
+                    goto out;
+                }
+                purc_variant_unref(value);
+                purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+                free(serialized);
+                goto out;
+            }
+            free(serialized);
+        }
+    }
+
     at_array = purc_variant_make_array(0, PURC_VARIANT_INVALID);
     if (!at_array) {
         goto out;
@@ -2568,6 +2626,9 @@ attr_found_val(struct pcintr_stack_frame *frame,
         return process_attr_via(frame, element, name, val);
     }
     if (pchvml_keyword(PCHVML_KEYWORD_ENUM(HVML, ON)) == name) {
+        struct ctxt_for_update *ctxt;
+        ctxt = (struct ctxt_for_update*)frame->ctxt;
+        ctxt->on_vcm = attr->val;
         return process_attr_on(frame, element, name, val);
     }
     if (pchvml_keyword(PCHVML_KEYWORD_ENUM(HVML, TO)) == name) {

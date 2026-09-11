@@ -40,6 +40,7 @@
 #include <stdlib.h>
 #include <glib.h>
 #include <regex.h>
+#include <png.h>
 
 static purc_variant_t
 key_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
@@ -4116,6 +4117,202 @@ failed:
     return PURC_VARIANT_INVALID;
 }
 
+/*
+ * Helper: load a PNG file and return the RGBA pixel buffer (4 bytes per pixel),
+ * without palette. The caller must free the returned buffer with free().
+ * Returns NULL on failure, and sets *width and *height on success.
+ */
+static unsigned char *
+load_png_file(const char *filename, unsigned *width, unsigned *height)
+{
+    FILE *fp = fopen(filename, "rb");
+    if (fp == NULL)
+        return NULL;
+
+    unsigned char sig[8];
+    if (fread(sig, 1, 8, fp) != 8 || png_sig_cmp(sig, 0, 8)) {
+        fclose(fp);
+        return NULL;
+    }
+
+    png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING,
+            NULL, NULL, NULL);
+    if (png_ptr == NULL) {
+        fclose(fp);
+        return NULL;
+    }
+
+    png_infop info_ptr = png_create_info_struct(png_ptr);
+    if (info_ptr == NULL) {
+        png_destroy_read_struct(&png_ptr, NULL, NULL);
+        fclose(fp);
+        return NULL;
+    }
+
+    if (setjmp(png_jmpbuf(png_ptr))) {
+        png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+        fclose(fp);
+        return NULL;
+    }
+
+    png_init_io(png_ptr, fp);
+    png_set_sig_bytes(png_ptr, 8);
+
+    /* Transform to RGBA (8 bits per channel, 4 bytes per pixel, no palette) */
+    png_read_png(png_ptr, info_ptr,
+            PNG_TRANSFORM_STRIP_16 |
+            PNG_TRANSFORM_PACKING |
+            PNG_TRANSFORM_EXPAND |
+            PNG_TRANSFORM_GRAY_TO_RGB |
+            PNG_TRANSFORM_BGR,
+            NULL);
+
+    unsigned w = png_get_image_width(png_ptr, info_ptr);
+    unsigned h = png_get_image_height(png_ptr, info_ptr);
+    int color_type = png_get_color_type(png_ptr, info_ptr);
+
+    png_bytepp row_pointers = png_get_rows(png_ptr, info_ptr);
+
+    /* Allocate contiguous RGBA buffer */
+    size_t buf_size = (size_t)w * h * 4;
+    unsigned char *pixels = malloc(buf_size);
+    if (pixels == NULL) {
+        png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+        fclose(fp);
+        return NULL;
+    }
+
+    /* Copy rows into contiguous buffer, converting to RGBA */
+    for (unsigned y = 0; y < h; y++) {
+        png_bytep row = row_pointers[y];
+        unsigned char *dst = pixels + y * w * 4;
+
+        if (color_type == PNG_COLOR_TYPE_RGBA) {
+            /* Already RGBA, just copy */
+            memcpy(dst, row, w * 4);
+        }
+        else if (color_type == PNG_COLOR_TYPE_RGB) {
+            /* RGB -> RGBA, add alpha=255 */
+            for (unsigned x = 0; x < w; x++) {
+                dst[x * 4 + 0] = row[x * 3 + 0];
+                dst[x * 4 + 1] = row[x * 3 + 1];
+                dst[x * 4 + 2] = row[x * 3 + 2];
+                dst[x * 4 + 3] = 255;
+            }
+        }
+        else if (color_type == PNG_COLOR_TYPE_GRAY) {
+            /* Gray -> RGBA */
+            for (unsigned x = 0; x < w; x++) {
+                dst[x * 4 + 0] = row[x];
+                dst[x * 4 + 1] = row[x];
+                dst[x * 4 + 2] = row[x];
+                dst[x * 4 + 3] = 255;
+            }
+        }
+        else if (color_type == PNG_COLOR_TYPE_GRAY_ALPHA) {
+            /* Gray+Alpha -> RGBA */
+            for (unsigned x = 0; x < w; x++) {
+                dst[x * 4 + 0] = row[x * 2 + 0];
+                dst[x * 4 + 1] = row[x * 2 + 0];
+                dst[x * 4 + 2] = row[x * 2 + 0];
+                dst[x * 4 + 3] = row[x * 2 + 1];
+            }
+        }
+        else {
+            /* Should not reach here after transforms */
+            memcpy(dst, row, w * 4);
+        }
+    }
+
+    png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+    fclose(fp);
+
+    *width = w;
+    *height = h;
+    return pixels;
+}
+
+/*
+ * $DATA.imgdiff(
+ *     <string $file1: the filename of the first image>,
+ *     <string $file2: the filename of the second image>
+ * ) ulongint
+ *
+ * Loads two PNG image files as device-independent bitmaps (RGBA, 4 bytes per
+ * pixel, no palette), and compares them.
+ *
+ * Returns 0 if the images have different dimensions.
+ * Otherwise, returns ((total_pixels -different_pixel_count) * 10000) / (total_pixels).
+ */
+static purc_variant_t
+imgdiff_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
+        unsigned call_flags)
+{
+    UNUSED_PARAM(root);
+
+    if (nr_args < 2) {
+        purc_set_error(PURC_ERROR_ARGUMENT_MISSED);
+        goto failed;
+    }
+
+    const char *file1, *file2;
+    file1 = purc_variant_get_string_const(argv[0]);
+    file2 = purc_variant_get_string_const(argv[1]);
+
+    if (file1 == NULL || file2 == NULL) {
+        purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
+        goto failed;
+    }
+
+    unsigned w1, h1, w2, h2;
+    unsigned char *pixels1 = load_png_file(file1, &w1, &h1);
+    if (pixels1 == NULL) {
+        purc_set_error(PURC_ERROR_IO_FAILURE);
+        goto failed;
+    }
+
+    unsigned char *pixels2 = load_png_file(file2, &w2, &h2);
+    if (pixels2 == NULL) {
+        free(pixels1);
+        purc_set_error(PURC_ERROR_IO_FAILURE);
+        goto failed;
+    }
+
+    /* Different dimensions -> return 0 */
+    if (w1 != w2 || h1 != h2) {
+        free(pixels1);
+        free(pixels2);
+        return purc_variant_make_ulongint(0);
+    }
+
+    /* Compare pixel by pixel (4 bytes per pixel) */
+    unsigned total_pixels = w1 * h1;
+    unsigned diff_count = 0;
+
+    for (unsigned i = 0; i < total_pixels; i++) {
+        unsigned offset = i * 4;
+        if (pixels1[offset + 0] != pixels2[offset + 0] ||
+                pixels1[offset + 1] != pixels2[offset + 1] ||
+                pixels1[offset + 2] != pixels2[offset + 2] ||
+                pixels1[offset + 3] != pixels2[offset + 3]) {
+            diff_count++;
+        }
+    }
+
+    free(pixels1);
+    free(pixels2);
+
+    uint64_t result = ((uint64_t)(total_pixels - diff_count) * 10000) / total_pixels;
+    return purc_variant_make_ulongint(result);
+
+failed:
+
+    if (call_flags & PCVRT_CALL_FLAG_SILENTLY)
+        return purc_variant_make_ulongint(0);
+        
+    return purc_variant_make_ulongint(0);
+}
+
 purc_variant_t purc_dvobj_data_new(void)
 {
     static struct purc_dvobj_method method [] = {
@@ -4159,6 +4356,7 @@ purc_variant_t purc_dvobj_data_new(void)
         { "append2bytesbuffer", append2bytesbuffer, NULL },
         { "rollbytesbuffer",    rollbytesbuffer, NULL },
         { "key",        key_getter, NULL },
+        { "imgdiff",    imgdiff_getter, NULL },
     };
 
     if (keywords2atoms[0].atom == 0) {

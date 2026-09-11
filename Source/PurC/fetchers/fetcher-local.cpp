@@ -56,6 +56,9 @@ struct mime_type  mime_types[] = {
     { ".jpg",    "image/jpeg" },
     { ".jpeg",   "image/jpeg" },
     { ".png",    "image/png" },
+    { ".bmp",    "image/bmp" },
+    { ".gif",    "image/gif" },
+    { ".svg",    "image/svg+xml" },
     { ".mp3",    "audio/mpeg" },
     { ".mp4",    "video/mp4" },
 };

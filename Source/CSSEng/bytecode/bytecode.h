@@ -47,6 +47,8 @@ typedef enum unit {
 	UNIT_Q    = 20,
 	UNIT_FR   = 21,
 
+	UNIT_CALC = 22,
+
 	UNIT_PCT  = (1 << 8),
 
 	UNIT_ANGLE = (1 << 9),

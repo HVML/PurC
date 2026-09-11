@@ -362,6 +362,8 @@ class CSSProperty:
             for i, x in enumerate(rev_bits[1:]) ]
         return (type_mask, shift_list, comment)
 
+
+
 class Bin:
     """The storage unit for the bits array of properties."""
     def __init__(self, first_object):
@@ -509,15 +511,6 @@ class CSSGroup:
         t.append('css_unit*  grid_template_rows_unit;')
 
         t.append();
-        t.append('css_fixed  text_shadow_h;')
-        t.append('css_unit  text_shadow_h_unit;')
-        t.append('css_fixed  text_shadow_v;')
-        t.append('css_unit  text_shadow_v_unit;')
-        t.append('css_fixed  text_shadow_blur;')
-        t.append('css_unit  text_shadow_blur_unit;')
-        t.append('css_color  text_shadow_color;')
-
-        t.append();
         t.append('uint32_t stroke_dasharray_size;')
         t.append('css_fixed* stroke_dasharray;')
         t.append('css_unit*  stroke_dasharray_unit;')
@@ -527,6 +520,19 @@ class CSSGroup:
         t.append('css_color fill_color;')
         t.append('lwc_string* stroke;')
         t.append('css_color stroke_color;')
+        t.append()
+        t.append('uint8_t border_image_slice_fill;')
+        t.append('uint8_t border_image_slice_types[4];')
+        t.append('css_fixed border_image_slice_values[4];')
+        t.append('css_unit border_image_slice_units[4];')
+        t.append()
+        t.append('uint8_t border_image_width_types[4];')
+        t.append('css_fixed border_image_width_values[4];')
+        t.append('css_unit border_image_width_units[4];')
+        t.append()
+        t.append('uint8_t border_image_outset_types[4];')
+        t.append('css_fixed border_image_outset_values[4];')
+        t.append('css_unit border_image_outset_units[4];')
 
         t.indent(-1)
         t.append('}}{};'.format(
@@ -543,14 +549,35 @@ class CSSGroup:
             t.append(self.make_value_declaration(for_commented=True))
             t.append()
 
+            if self.name == 'style':
+                t.append('css_computed_border_radii *border_radii;')
+                t.append('css_computed_text_shadow_list *text_shadows;')
+                t.append('uint32_t transform_count;')
+                t.append('css_transform_function *transforms;')
+                t.append('uint32_t box_shadow_count;')
+                t.append('css_computed_box_shadow_item *box_shadow;')
+                t.append('uint32_t custom_property_count;')
+                t.append('css_computed_custom_property_item *custom_properties;')
+                t.append('uint32_t var_ref_count;')
+                t.append('css_computed_var_ref_item *var_refs;')
+                t.append('css_computed_prop_specificity *prop_specificity_map;')
+                t.append('uint32_t prop_specificity_count;')
+                # Calc expressions
+                t.append('css_calc_node **calc_expressions;')
+                t.append('uint32_t calc_expression_count;')
+                # Background gradients
+                t.append('css_computed_gradient_list *background_gradients;')
+                t.append()
+
+
             t.append('struct css_computed_' + self.name + ' *next;')
             t.append('uint32_t count;')
             t.append('uint32_t bin;')
             t.indent(-1)
             t.append('}}{};'.format(
                 ' css_computed_' + self.name if typedef else ''))
-
         return t.to_string()
+
 
     def make_propset_h(self):
         """Output this group's property functions for the propset.h file.
@@ -845,6 +872,9 @@ class CSSGroup:
             return self.make_propset_h()
         elif filename == 'propget.h':
             return self.make_propget_h()
+        elif filename == 'foo.c':
+            # Placeholder file - no content generated
+            return ''
         else:
             raise ValueError()
 

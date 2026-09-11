@@ -111,7 +111,11 @@ css_error css__parse_background(css_language *c,
 		return error;
 	}
 
-	/* Attempt to parse the various longhand properties */
+	/* Attempt to parse the various longhand properties.
+	 * CSS3 adds background-size (after position / size separator),
+	 * background-origin, and background-clip to the shorthand.
+	 * We handle the / separator for background-size to prevent
+	 * it from blocking the rest of the shorthand parsing. */
 	do {
 		prev_ctx = *ctx;
 		error = CSS_OK;
@@ -119,6 +123,39 @@ css_error css__parse_background(css_language *c,
 		if (is_css_inherit(c, token)) {
 			error = CSS_INVALID;
 			goto css__parse_background_cleanup;
+		}
+
+		/* Handle CSS3 position / size separator: if position
+		 * was just parsed and next token is DELIM '/', consume
+		 * the '/' and up to 2 size values (auto, length, pct,
+		 * cover, contain). */
+		if (!position && !color && !image) {
+			const css_token *peek =
+				parserutils_vector_peek(vector, *ctx);
+			if (peek != NULL && tokenIsChar(peek, '/')) {
+				/* consume '/' */
+				parserutils_vector_iterate(vector, ctx);
+				consumeWhitespace(vector, ctx);
+				/* consume up to 2 background-size values */
+				for (int sz = 0; sz < 2; sz++) {
+					const css_token *t =
+						parserutils_vector_peek(
+							vector, *ctx);
+					if (t == NULL) break;
+					if (t->type == CSS_TOKEN_IDENT ||
+					    t->type == CSS_TOKEN_DIMENSION ||
+					    t->type == CSS_TOKEN_NUMBER ||
+					    t->type == CSS_TOKEN_PERCENTAGE) {
+						parserutils_vector_iterate(
+							vector, ctx);
+						consumeWhitespace(vector, ctx);
+					} else {
+						break;
+					}
+				}
+				token = parserutils_vector_peek(vector, *ctx);
+				continue;
+			}
 		}
 
 		/* Try each property parser in turn, but only if we

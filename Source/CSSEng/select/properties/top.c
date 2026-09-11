@@ -17,7 +17,7 @@
 css_error css__cascade_top(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_top);
+	return css__cascade_length_auto(opv, style, state, set_top, get_top);
 }
 
 css_error css__set_top_from_hint(const css_hint *hint,
@@ -40,9 +40,7 @@ css_error css__compose_top(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_top(child, &length, &unit);
 
-	if (type == CSS_TOP_INHERIT) {
-		type = get_top(parent, &length, &unit);
-	}
+	/* top is non-inherited: do NOT fall back to parent */
 
 	return set_top(result, type, length, unit);
 }

@@ -2,6 +2,7 @@ set_property(DIRECTORY . PROPERTY FOLDER "PurC")
 
 include(PurCCommon)
 include(MyMacros.cmake)
+find_package(PNG REQUIRED)
 
 configure_file(include/purc-version.h.in ${FORWARDING_HEADERS_DIR}/purc/purc-version.h @ONLY)
 configure_file(include/purc-features.h.in ${FORWARDING_HEADERS_DIR}/purc/purc-features.h @ONLY)
@@ -84,6 +85,7 @@ list(APPEND PurC_UNIFIED_SOURCE_LIST_FILES
 set(PurC_LIBRARIES
     PurC::WTF
     PurC::CSSEng
+    PNG::PNG
 )
 
 set(PurC_DEPENDENCIES)

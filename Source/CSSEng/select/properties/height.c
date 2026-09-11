@@ -17,7 +17,7 @@
 css_error css__cascade_height(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_height);
+	return css__cascade_length_auto(opv, style, state, set_height, get_height);
 }
 
 css_error css__set_height_from_hint(const css_hint *hint,
@@ -40,9 +40,7 @@ css_error css__compose_height(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_height(child, &length, &unit);
 
-	if (type == CSS_HEIGHT_INHERIT) {
-		type = get_height(parent, &length, &unit);
-	}
+	/* height is non-inherited: do NOT fall back to parent */
 
 	return set_height(result, type, length, unit);
 }

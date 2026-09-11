@@ -1,174 +1,29 @@
-/////////////////////////////////////////////////////////////////////////////// //
-//                          IMPORTANT NOTICE
-//
-// The following open source license statement does not apply to any
-// entity in the Exception List published by FMSoft.
-//
-// For more information, please visit:
-//
-// https://www.fmsoft.cn/exception-list
-//
-//////////////////////////////////////////////////////////////////////////////
-/**
- \verbatim
-
-    This file is part of HybridOS, a developing operating system based on
-    MiniGUI. HybridOs will support embedded systems and smart IoT devices.
-
-    Copyright (C) 2020 Beijing FMSoft Technologies Co., Ltd.
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU Lesser General License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU Lesser General License for more details.
-
-    You should have received a copy of the GNU Lesser General License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
-
-    Or,
-
-    As this program is a library, any link to this program must follow
-    GNU Lesser General License version 3 (LGPLv3). If you cannot accept
-    LGPLv3, you need to be licensed from FMSoft.
-
-    If you have got a commercial license of this program, please use it
-    under the terms and conditions of the commercial license.
-
-    For more information about the commercial license, please refer to
-    <http://www.minigui.com/blog/minigui-licensing-policy/>.
-
- \endverbatim
- */
-
+#include <stdlib.h>
+#include <string.h>
 #include "bytecode/bytecode.h"
 #include "bytecode/opcodes.h"
 #include "select/propset.h"
 #include "select/propget.h"
-#include "utils/utils.h"
-
 #include "select/properties/properties.h"
 #include "select/properties/helpers.h"
 
-css_error css__cascade_text_shadow(uint32_t opv, css_style *style,
-        css_select_state *state)
+css_error css__cascade_text_shadow(uint32_t opv,css_style *style,css_select_state *state)
 {
-    uint16_t v = CSS_TEXT_SHADOW_INHERIT;
-
-    css_fixed text_shadow_h; 
-    css_unit text_shadow_h_unit;
-
-    css_fixed text_shadow_v;
-    css_unit text_shadow_v_unit;
-
-    css_fixed text_shadow_blur; 
-    css_unit text_shadow_blur_unit;
-
-    css_color text_shadow_color;
-        
-    uint16_t value = getValue(opv);
-    if (value == TEXT_SHADOW_NONE)
-        v = CSS_TEXT_SHADOW_NONE;
-    if (isInherit(opv) == false && value != TEXT_SHADOW_NONE) {
-
-        // text_shadow_h 
-        text_shadow_h = *((css_fixed *) style->bytecode);
-        advance_bytecode(style, sizeof(css_fixed));
-
-        text_shadow_h_unit = *((uint32_t *) style->bytecode);
-        advance_bytecode(style, sizeof(css_unit));
-        text_shadow_h_unit = css__to_css_unit(text_shadow_h_unit);
-
-        // text_shadow_v 
-        text_shadow_v = *((css_fixed *) style->bytecode);
-        advance_bytecode(style, sizeof(css_fixed));
-
-        text_shadow_v_unit = *((uint32_t *) style->bytecode);
-        advance_bytecode(style, sizeof(css_unit));
-        text_shadow_v_unit = css__to_css_unit(text_shadow_v_unit);
-
-        v = v | CSS_TEXT_SHADOW_H | CSS_TEXT_SHADOW_V;
-        // text_shadow_blur
-        if (value & TEXT_SHADOW_BLUR)
-        {
-            v = v | CSS_TEXT_SHADOW_BLUR;
-            text_shadow_blur = *((css_fixed *) style->bytecode);
-            advance_bytecode(style, sizeof(css_fixed));
-
-            text_shadow_blur_unit = *((uint32_t *) style->bytecode);
-            advance_bytecode(style, sizeof(css_unit));
-            text_shadow_blur_unit = css__to_css_unit(text_shadow_blur_unit);
-
-        }
-
-        if (value & TEXT_SHADOW_COLOR)
-        {
-            v = v | CSS_TEXT_SHADOW_COLOR;
-			text_shadow_color = *((css_color *) style->bytecode);
-			advance_bytecode(style, sizeof(css_color));
-        }
-    }
-
-    if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
-            isInherit(opv))) {
-		return set_text_shadow(state->computed, v,
-                text_shadow_h, text_shadow_h_unit, 
-                text_shadow_v, text_shadow_v_unit, 
-                text_shadow_blur, text_shadow_blur_unit, 
-                text_shadow_color);
-    }
-
-    return CSS_OK;
+ uint8_t type=CSS_TEXT_SHADOW_INHERIT;css_computed_text_shadow_list *list=NULL;uint16_t value=getValue(opv);
+ if(!isInherit(opv)){if(value==TEXT_SHADOW_NONE)type=CSS_TEXT_SHADOW_NONE;else{uint32_t count=*((uint32_t*)style->bytecode);advance_bytecode(style,sizeof(uint32_t));list=calloc(1,sizeof(*list)+count*sizeof(list->items[0]));if(!list)return CSS_NOMEM;list->count=count;
+  for(uint32_t i=0;i<count;i++){css_computed_text_shadow_item *it=&list->items[i];it->type=(uint8_t)*((uint32_t*)style->bytecode);advance_bytecode(style,sizeof(uint32_t));it->offset_x=*((css_fixed*)style->bytecode);advance_bytecode(style,sizeof(css_fixed));uint32_t u=*((uint32_t*)style->bytecode);advance_bytecode(style,sizeof(uint32_t));it->offset_x_unit=css__to_css_unit(u);it->offset_y=*((css_fixed*)style->bytecode);advance_bytecode(style,sizeof(css_fixed));u=*((uint32_t*)style->bytecode);advance_bytecode(style,sizeof(uint32_t));it->offset_y_unit=css__to_css_unit(u);it->blur=*((css_fixed*)style->bytecode);advance_bytecode(style,sizeof(css_fixed));u=*((uint32_t*)style->bytecode);advance_bytecode(style,sizeof(uint32_t));it->blur_unit=css__to_css_unit(u);it->color=*((css_color*)style->bytecode);advance_bytecode(style,sizeof(css_color));
+   if(it->offset_x_unit==CSS_UNIT_CALC)it->offset_x=(css_fixed)css__cascade_transfer_calc(style,state,opv,it->offset_x);if(it->offset_y_unit==CSS_UNIT_CALC)it->offset_y=(css_fixed)css__cascade_transfer_calc(style,state,opv,it->offset_y);if(it->blur_unit==CSS_UNIT_CALC)it->blur=(css_fixed)css__cascade_transfer_calc(style,state,opv,it->blur);
+  } type=count?list->items[0].type:CSS_TEXT_SHADOW_NONE;}}
+ if(css__outranks_existing(getOpcode(opv),isImportant(opv),state,isInherit(opv)))return set_text_shadow(state->computed,type,list);free(list);return CSS_OK;
 }
 
-css_error css__set_text_shadow_from_hint(const css_hint *hint,
-        css_computed_style *style)
+css_error css__set_text_shadow_from_hint(const css_hint *hint,css_computed_style *style){(void)hint;return set_text_shadow(style,CSS_TEXT_SHADOW_NONE,NULL);}
+css_error css__initial_text_shadow(css_select_state *state){return set_text_shadow(state->computed,CSS_TEXT_SHADOW_NONE,NULL);}
+static css_error copy_calc(const css_computed_style *src,css_computed_style *dst,css_fixed *value)
 {
-    (void)hint;
-    return set_text_shadow(style, CSS_TEXT_SHADOW_NONE,  0, 0, 0, 0, 0, 0, 0);
+ uint32_t old=(uint32_t)*value;if(old>=src->calc_expression_count||!src->calc_expressions[old])return CSS_INVALID;css_calc_node *copy=css__calc_deep_copy(src->calc_expressions[old]);if(!copy)return CSS_NOMEM;uint32_t idx=dst->calc_expression_count;css_calc_node **arr=realloc(dst->calc_expressions,(idx+1)*sizeof(*arr));if(!arr){css__calc_destroy(copy);return CSS_NOMEM;}dst->calc_expressions=arr;arr[idx]=copy;dst->calc_expression_count++;*value=(css_fixed)idx;return CSS_OK;
 }
-
-css_error css__initial_text_shadow(css_select_state *state)
+css_error css__compose_text_shadow(const css_computed_style *parent,const css_computed_style *child,css_computed_style *result)
 {
-    return set_text_shadow(state->computed, CSS_TEXT_SHADOW_NONE,  0, 0, 0, 0, 0, 0, 0);
-}
-
-css_error css__compose_text_shadow(const css_computed_style *parent,
-        const css_computed_style *child,
-        css_computed_style *result)
-{
-    css_fixed text_shadow_h; 
-    css_unit text_shadow_h_unit;
-
-    css_fixed text_shadow_v;
-    css_unit text_shadow_v_unit;
-
-    css_fixed text_shadow_blur; 
-    css_unit text_shadow_blur_unit;
-
-    css_color text_shadow_color;
-
-    uint8_t type = get_text_shadow(child, 
-            &text_shadow_h, &text_shadow_h_unit, 
-            &text_shadow_v, &text_shadow_v_unit, 
-            &text_shadow_blur, &text_shadow_blur_unit, 
-            &text_shadow_color);
-
-    if (type == CSS_WORD_WRAP_INHERIT) {
-        type = get_text_shadow(parent, 
-            &text_shadow_h, &text_shadow_h_unit, 
-            &text_shadow_v, &text_shadow_v_unit, 
-            &text_shadow_blur, &text_shadow_blur_unit, 
-            &text_shadow_color);
-    }
-
-    return set_text_shadow(result, type, 
-            text_shadow_h, text_shadow_h_unit, 
-            text_shadow_v, text_shadow_v_unit, 
-            text_shadow_blur, text_shadow_blur_unit, 
-            text_shadow_color);
+ uint8_t type=get_text_shadow(child);const css_computed_style *src=child;if(type==CSS_TEXT_SHADOW_INHERIT){src=parent;type=get_text_shadow(parent);}if(!src||!src->text_shadows)return set_text_shadow(result,type,NULL);size_t n=sizeof(*src->text_shadows)+src->text_shadows->count*sizeof(src->text_shadows->items[0]);css_computed_text_shadow_list *copy=malloc(n);if(!copy)return CSS_NOMEM;memcpy(copy,src->text_shadows,n);for(uint32_t i=0;i<copy->count;i++){css_computed_text_shadow_item *it=&copy->items[i];css_error e;if(it->offset_x_unit==CSS_UNIT_CALC&&(e=copy_calc(src,result,&it->offset_x))!=CSS_OK){free(copy);return e;}if(it->offset_y_unit==CSS_UNIT_CALC&&(e=copy_calc(src,result,&it->offset_y))!=CSS_OK){free(copy);return e;}if(it->blur_unit==CSS_UNIT_CALC&&(e=copy_calc(src,result,&it->blur))!=CSS_OK){free(copy);return e;}}return set_text_shadow(result,type,copy);
 }

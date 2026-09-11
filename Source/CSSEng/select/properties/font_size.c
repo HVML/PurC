@@ -64,6 +64,16 @@ css_error css__cascade_font_size(uint32_t opv, css_style *style,
 
 	unit = css__to_css_unit(unit);
 
+	/* Transfer calc() expression tree from stylesheet to computed style,
+	 * same as the generic length cascade handler in helpers.c. */
+	if (unit == CSS_UNIT_CALC) {
+		css__cascade_destroy_old_calc(state->computed, get_font_size);
+		size = (css_fixed)css__cascade_transfer_calc(style, state, opv, size);
+		if ((uint32_t)size == UINT32_MAX) {
+			return CSS_INVALID;
+		}
+	}
+
 	if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
 			isInherit(opv))) {
 		return set_font_size(state->computed, value, size, unit);

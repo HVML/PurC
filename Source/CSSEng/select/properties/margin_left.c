@@ -17,7 +17,7 @@
 css_error css__cascade_margin_left(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_margin_left);
+	return css__cascade_length_auto(opv, style, state, set_margin_left, get_margin_left);
 }
 
 css_error css__set_margin_left_from_hint(const css_hint *hint,

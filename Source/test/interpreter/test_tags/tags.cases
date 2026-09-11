@@ -428,6 +428,9 @@ update_head_assignment_number
 update_tail_assignment_number
 
 update_with_silently
+update_simple_variable_assignment
+update_simple_variable_compound_assignment
+update_simple_root_variable_across_events
 
 # doctype
 doctype_001

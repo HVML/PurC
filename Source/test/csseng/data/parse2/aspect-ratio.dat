@@ -1,0 +1,45 @@
+#data
+* { aspect-ratio: auto; }
+#errors
+#expected
+| *
+|  aspect-ratio: auto
+#reset
+
+#data
+* { aspect-ratio: inherit; }
+#errors
+#expected
+| *
+|  aspect-ratio: inherit
+#reset
+
+#data
+* { aspect-ratio: 16 / 9; }
+#errors
+#expected
+| *
+|  aspect-ratio: 16 / 9
+#reset
+
+#data
+* { aspect-ratio: 1.5; }
+#errors
+#expected
+| *
+|  aspect-ratio: 1.5 / 1
+#reset
+
+#data
+* { aspect-ratio: 0 / 1; }
+#errors
+#expected
+| *
+#reset
+
+#data
+* { aspect-ratio: 16 / 0; }
+#errors
+#expected
+| *
+#reset

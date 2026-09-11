@@ -78,6 +78,8 @@ struct css_select_ctx {
 	lwc_string *first_letter;
 	lwc_string *before;
 	lwc_string *after;
+	lwc_string *slider_track;
+	lwc_string *slider_thumb;
 
 	/* Interned default style */
 	css_computed_style *default_style;
@@ -147,6 +149,10 @@ static css_error match_detail(css_select_ctx *ctx, void *node,
 		const css_selector_detail *detail, css_select_state *state,
 		bool *match, css_pseudo_element *pseudo_element);
 static css_error cascade_style(const css_style *style, css_select_state *state);
+static css_error cascade_custom_properties(const css_rule_selector *rule,
+		css_select_state *state);
+static css_error cascade_var_refs(const css_rule_selector *rule,
+		css_select_state *state);
 
 static css_error select_font_faces_from_sheet(
 		const css_stylesheet *sheet,
@@ -178,7 +184,8 @@ static void css__destroy_node_data(struct css_node_data *node_data)
 
 	assert(node_data != NULL);
 
-	if (node_data->bloom != NULL) {
+	if (node_data->bloom != NULL &&
+			(node_data->flags & CSS_NODE_FLAGS_OWNS_BLOOM) != 0) {
 		free(node_data->bloom);
 	}
 
@@ -295,6 +302,9 @@ css_error css_select_ctx_destroy(css_select_ctx *ctx)
 		}
 		free(ctx->sheets);
 	}
+
+	/* Release per-thread parser state cached for var() resolution. */
+	css_computed_var_parser_cleanup();
 
 	free(ctx);
 
@@ -596,6 +606,7 @@ static css_error css__get_parent_bloom(void *parent,
 					return error;
 				}
 				node_data->bloom = bloom;
+				node_data->flags |= CSS_NODE_FLAGS_OWNS_BLOOM;
 
 				/* Set parent node bloom filter */
 				error = handler->set_node_data(pw,
@@ -604,6 +615,9 @@ static css_error css__get_parent_bloom(void *parent,
 					css__destroy_node_data(node_data);
 					return error;
 				}
+			} else {
+				node_data->bloom = bloom;
+				node_data->flags |= CSS_NODE_FLAGS_OWNS_BLOOM;
 			}
 		} else {
 			/* No ancestors; empty bloom filter */
@@ -708,6 +722,7 @@ static css_error css__set_node_data(void *node, css_select_state *state,
 		return error;
 	}
 	node_data->bloom = bloom;
+	node_data->flags |= CSS_NODE_FLAGS_OWNS_BLOOM;
 
 	/* Set selection results */
 	results = state->results;
@@ -1021,6 +1036,16 @@ printf("      \t%s\tno share: inline style\n");
 static void css_select__finalise_selection_state(
 		css_select_state *state)
 {
+	if (state->var_ref_specificity != NULL) {
+		free(state->var_ref_specificity);
+	}
+	if (state->var_ref_origin != NULL) {
+		free(state->var_ref_origin);
+	}
+	if (state->var_ref_important != NULL) {
+		free(state->var_ref_important);
+	}
+
 	if (state->results != NULL) {
 		css_select_results_destroy(state->results);
 	}
@@ -1156,10 +1181,6 @@ static css_error css_select__initialise_selection_state(
 	return CSS_OK;
 
 failed:
-    /* FIXME: xue node : bloom belong to its parent */
-    if (state->node_data->bloom) {
-        state->node_data->bloom = NULL;
-    }
 	css_select__finalise_selection_state(state);
 	return error;
 }
@@ -1186,6 +1207,237 @@ failed:
  * the client to store the partially computed style and efficiently
  * update the fully computed style for a node when layout changes.
  */
+/******************************************************************************
+ * Shorthand expansion table                                            *
+ ******************************************************************************/
+
+/* Each shorthand pseudo-index (CSS_SHORTHAND_* from csseng-properties.h)
+ * maps to a static list of constituent longhand CSS_PROP_* values via
+ * this table.  Index = property_index - CSS_N_PROPERTIES - 1. */
+static const uint16_t css__shorthand_lh_background[] = {
+	CSS_PROP_BACKGROUND_COLOR,      /* 0x002 */
+	CSS_PROP_BACKGROUND_IMAGE,      /* 0x003 */
+	CSS_PROP_BACKGROUND_POSITION,   /* 0x004 */
+	CSS_PROP_BACKGROUND_REPEAT,     /* 0x005 */
+	CSS_PROP_BACKGROUND_ATTACHMENT, /* 0x001 */
+	CSS_PROP_BACKGROUND_CLIP,       /* 0x0bb */
+	CSS_PROP_BACKGROUND_ORIGIN,     /* 0x0bc */
+	CSS_PROP_BACKGROUND_SIZE,       /* 0x0b3 */
+};
+
+static const uint16_t css__shorthand_lh_border[] = {
+	CSS_PROP_BORDER_TOP_COLOR,    CSS_PROP_BORDER_RIGHT_COLOR,
+	CSS_PROP_BORDER_BOTTOM_COLOR, CSS_PROP_BORDER_LEFT_COLOR,
+	CSS_PROP_BORDER_TOP_STYLE,    CSS_PROP_BORDER_RIGHT_STYLE,
+	CSS_PROP_BORDER_BOTTOM_STYLE, CSS_PROP_BORDER_LEFT_STYLE,
+	CSS_PROP_BORDER_TOP_WIDTH,    CSS_PROP_BORDER_RIGHT_WIDTH,
+	CSS_PROP_BORDER_BOTTOM_WIDTH, CSS_PROP_BORDER_LEFT_WIDTH,
+};
+
+static const uint16_t css__shorthand_lh_border_bottom[] = {
+	CSS_PROP_BORDER_BOTTOM_WIDTH,
+	CSS_PROP_BORDER_BOTTOM_STYLE,
+	CSS_PROP_BORDER_BOTTOM_COLOR,
+};
+
+static const uint16_t css__shorthand_lh_border_image[] = {
+	CSS_PROP_BORDER_IMAGE_SOURCE,
+	CSS_PROP_BORDER_IMAGE_SLICE,
+	CSS_PROP_BORDER_IMAGE_WIDTH,
+	CSS_PROP_BORDER_IMAGE_OUTSET,
+	CSS_PROP_BORDER_IMAGE_REPEAT,
+};
+
+static const uint16_t css__shorthand_lh_border_radius[] = {
+	CSS_PROP_BORDER_TOP_LEFT_RADIUS,
+	CSS_PROP_BORDER_TOP_RIGHT_RADIUS,
+	CSS_PROP_BORDER_BOTTOM_RIGHT_RADIUS,
+	CSS_PROP_BORDER_BOTTOM_LEFT_RADIUS,
+};
+
+static const uint16_t css__shorthand_lh_border_color[] = {
+	CSS_PROP_BORDER_TOP_COLOR,    CSS_PROP_BORDER_RIGHT_COLOR,
+	CSS_PROP_BORDER_BOTTOM_COLOR, CSS_PROP_BORDER_LEFT_COLOR,
+};
+
+static const uint16_t css__shorthand_lh_border_left[] = {
+	CSS_PROP_BORDER_LEFT_WIDTH,
+	CSS_PROP_BORDER_LEFT_STYLE,
+	CSS_PROP_BORDER_LEFT_COLOR,
+};
+
+static const uint16_t css__shorthand_lh_border_right[] = {
+	CSS_PROP_BORDER_RIGHT_WIDTH,
+	CSS_PROP_BORDER_RIGHT_STYLE,
+	CSS_PROP_BORDER_RIGHT_COLOR,
+};
+
+static const uint16_t css__shorthand_lh_border_style[] = {
+	CSS_PROP_BORDER_TOP_STYLE,    CSS_PROP_BORDER_RIGHT_STYLE,
+	CSS_PROP_BORDER_BOTTOM_STYLE, CSS_PROP_BORDER_LEFT_STYLE,
+};
+
+static const uint16_t css__shorthand_lh_border_top[] = {
+	CSS_PROP_BORDER_TOP_WIDTH,
+	CSS_PROP_BORDER_TOP_STYLE,
+	CSS_PROP_BORDER_TOP_COLOR,
+};
+
+static const uint16_t css__shorthand_lh_border_width[] = {
+	CSS_PROP_BORDER_TOP_WIDTH,    CSS_PROP_BORDER_RIGHT_WIDTH,
+	CSS_PROP_BORDER_BOTTOM_WIDTH, CSS_PROP_BORDER_LEFT_WIDTH,
+};
+
+static const uint16_t css__shorthand_lh_columns[] = {
+	CSS_PROP_COLUMN_WIDTH,
+	CSS_PROP_COLUMN_COUNT,
+};
+
+static const uint16_t css__shorthand_lh_column_rule[] = {
+	CSS_PROP_COLUMN_RULE_WIDTH,
+	CSS_PROP_COLUMN_RULE_STYLE,
+	CSS_PROP_COLUMN_RULE_COLOR,
+};
+
+static const uint16_t css__shorthand_lh_cue[] = {
+	CSS_PROP_CUE_AFTER,
+	CSS_PROP_CUE_BEFORE,
+};
+
+static const uint16_t css__shorthand_lh_flex[] = {
+	CSS_PROP_FLEX_GROW,
+	CSS_PROP_FLEX_SHRINK,
+	CSS_PROP_FLEX_BASIS,
+};
+
+static const uint16_t css__shorthand_lh_flex_flow[] = {
+	CSS_PROP_FLEX_DIRECTION,
+	CSS_PROP_FLEX_WRAP,
+};
+
+static const uint16_t css__shorthand_lh_font[] = {
+	CSS_PROP_FONT_STYLE,
+	CSS_PROP_FONT_VARIANT,
+	CSS_PROP_FONT_WEIGHT,
+	CSS_PROP_FONT_SIZE,
+	CSS_PROP_LINE_HEIGHT,
+	CSS_PROP_FONT_FAMILY,
+};
+
+static const uint16_t css__shorthand_lh_list_style[] = {
+	CSS_PROP_LIST_STYLE_TYPE,
+	CSS_PROP_LIST_STYLE_POSITION,
+	CSS_PROP_LIST_STYLE_IMAGE,
+};
+
+static const uint16_t css__shorthand_lh_margin[] = {
+	CSS_PROP_MARGIN_TOP,    CSS_PROP_MARGIN_RIGHT,
+	CSS_PROP_MARGIN_BOTTOM, CSS_PROP_MARGIN_LEFT,
+};
+
+static const uint16_t css__shorthand_lh_outline[] = {
+	CSS_PROP_OUTLINE_COLOR,
+	CSS_PROP_OUTLINE_STYLE,
+	CSS_PROP_OUTLINE_WIDTH,
+};
+
+static const uint16_t css__shorthand_lh_overflow[] = {
+	CSS_PROP_OVERFLOW_X,
+	CSS_PROP_OVERFLOW_Y,
+};
+
+static const uint16_t css__shorthand_lh_padding[] = {
+	CSS_PROP_PADDING_TOP,    CSS_PROP_PADDING_RIGHT,
+	CSS_PROP_PADDING_BOTTOM, CSS_PROP_PADDING_LEFT,
+};
+
+static const uint16_t css__shorthand_lh_pause[] = {
+	CSS_PROP_PAUSE_AFTER,
+	CSS_PROP_PAUSE_BEFORE,
+};
+
+static const uint16_t css__shorthand_lh_gap[] = {
+	CSS_PROP_ROW_GAP,
+	CSS_PROP_COLUMN_GAP,
+};
+
+static const uint16_t css__shorthand_lh_grid_gap[] = {
+	CSS_PROP_ROW_GAP,
+	CSS_PROP_COLUMN_GAP,
+};
+
+static const uint16_t css__shorthand_lh_grid_template[] = {
+	CSS_PROP_GRID_TEMPLATE_ROWS,
+	CSS_PROP_GRID_TEMPLATE_COLUMNS,
+	CSS_PROP_GRID_TEMPLATE_AREAS,
+	CSS_PROP_GRID_AUTO_ROWS,
+	CSS_PROP_GRID_AUTO_COLUMNS,
+	CSS_PROP_GRID_AUTO_FLOW,
+};
+
+static const uint16_t css__shorthand_lh_inset[] = {
+	CSS_PROP_TOP, CSS_PROP_RIGHT, CSS_PROP_BOTTOM, CSS_PROP_LEFT,
+};
+
+/* Master table: indexed by (property_index - CSS_N_PROPERTIES - 1).
+ * Order MUST match CSS_SHORTHAND_* enum in csseng-properties.h. */
+static const struct {
+	const uint16_t *longhands;
+	uint8_t count;
+} css__shorthand_table[] = {
+	/* CSS_SHORTHAND_BACKGROUND */     { css__shorthand_lh_background,      8 },
+	/* CSS_SHORTHAND_BORDER */         { css__shorthand_lh_border,         12 },
+	/* CSS_SHORTHAND_BORDER_BOTTOM */  { css__shorthand_lh_border_bottom,   3 },
+	/* CSS_SHORTHAND_BORDER_IMAGE */   { css__shorthand_lh_border_image,    5 },
+	/* CSS_SHORTHAND_BORDER_RADIUS */  { css__shorthand_lh_border_radius,   4 },
+	/* CSS_SHORTHAND_BORDER_COLOR */   { css__shorthand_lh_border_color,    4 },
+	/* CSS_SHORTHAND_BORDER_LEFT */    { css__shorthand_lh_border_left,     3 },
+	/* CSS_SHORTHAND_BORDER_RIGHT */   { css__shorthand_lh_border_right,    3 },
+	/* CSS_SHORTHAND_BORDER_STYLE */   { css__shorthand_lh_border_style,    4 },
+	/* CSS_SHORTHAND_BORDER_TOP */     { css__shorthand_lh_border_top,      3 },
+	/* CSS_SHORTHAND_BORDER_WIDTH */   { css__shorthand_lh_border_width,    4 },
+	/* CSS_SHORTHAND_COLUMNS */        { css__shorthand_lh_columns,         2 },
+	/* CSS_SHORTHAND_COLUMN_RULE */    { css__shorthand_lh_column_rule,     3 },
+	/* CSS_SHORTHAND_CUE */            { css__shorthand_lh_cue,             2 },
+	/* CSS_SHORTHAND_FLEX */           { css__shorthand_lh_flex,            3 },
+	/* CSS_SHORTHAND_FLEX_FLOW */      { css__shorthand_lh_flex_flow,       2 },
+	/* CSS_SHORTHAND_FONT */           { css__shorthand_lh_font,            6 },
+	/* CSS_SHORTHAND_LIST_STYLE */     { css__shorthand_lh_list_style,      3 },
+	/* CSS_SHORTHAND_MARGIN */         { css__shorthand_lh_margin,          4 },
+	/* CSS_SHORTHAND_OUTLINE */        { css__shorthand_lh_outline,         3 },
+	/* CSS_SHORTHAND_OVERFLOW */       { css__shorthand_lh_overflow,        2 },
+	/* CSS_SHORTHAND_PADDING */        { css__shorthand_lh_padding,         4 },
+	/* CSS_SHORTHAND_PAUSE */          { css__shorthand_lh_pause,           2 },
+	/* CSS_SHORTHAND_GAP */            { css__shorthand_lh_gap,             2 },
+	/* CSS_SHORTHAND_GRID_GAP */       { css__shorthand_lh_grid_gap,        2 },
+	/* CSS_SHORTHAND_GRID_TEMPLATE */  { css__shorthand_lh_grid_template,   6 },
+	/* CSS_SHORTHAND_INSET */          { css__shorthand_lh_inset,          4 },
+};
+
+/**
+ * Look up the longhand expansion for a shorthand property_index.
+ *
+ * \param property_index  A CSS_SHORTHAND_* value (> CSS_N_PROPERTIES).
+ * \param out_count       Set to the number of longhand entries.
+ * \return Pointer to the start of the longhand CSS_PROP_* array,
+ *         or NULL if property_index is not a recognised shorthand.
+ */
+static const uint16_t *css__shorthand_longhands(
+		uint16_t property_index, int *out_count)
+{
+	unsigned int idx = property_index - CSS_N_PROPERTIES - 1;
+
+	if (property_index <= CSS_N_PROPERTIES ||
+	    idx >= (unsigned int)(sizeof(css__shorthand_table) /
+	                          sizeof(css__shorthand_table[0]))) {
+		*out_count = 0;
+		return NULL;
+	}
+
+	*out_count = css__shorthand_table[idx].count;
+	return css__shorthand_table[idx].longhands;
+}
+
 css_error css_select_style(css_select_ctx *ctx, void *node,
 		const css_media *media, const css_stylesheet *inline_style,
 		css_select_handler *handler, void *pw,
@@ -1286,6 +1538,13 @@ css_error css_select_style(css_select_ctx *ctx, void *node,
 		css_rule_selector *sel =
 				(css_rule_selector *) inline_style->rule_list;
 
+		/* Inline style applies to base element only */
+		state.current_pseudo = CSS_PSEUDO_ELEMENT_NONE;
+		state.computed = state.results->styles[
+				CSS_PSEUDO_ELEMENT_NONE];
+		state.current_origin = CSS_ORIGIN_AUTHOR;
+		state.current_specificity = UINT32_MAX;
+
 		/* Sanity check style */
 		if (inline_style->rule_count != 1 ||
 			inline_style->rule_list->type != CSS_RULE_SELECTOR ||
@@ -1296,15 +1555,18 @@ css_error css_select_style(css_select_ctx *ctx, void *node,
 
 		/* No bytecode if input was empty or wholly invalid */
 		if (sel->style != NULL) {
-			/* Inline style applies to base element only */
-			state.current_pseudo = CSS_PSEUDO_ELEMENT_NONE;
-			state.computed = state.results->styles[
-					CSS_PSEUDO_ELEMENT_NONE];
-
 			error = cascade_style(sel->style, &state);
 			if (error != CSS_OK)
 				goto cleanup;
 		}
+
+		error = cascade_custom_properties(sel, &state);
+		if (error != CSS_OK)
+			goto cleanup;
+
+		error = cascade_var_refs(sel, &state);
+		if (error != CSS_OK)
+			goto cleanup;
 	}
 
 	/* Fix up any remaining unset properties. */
@@ -1329,6 +1591,75 @@ css_error css_select_style(css_select_ctx *ctx, void *node,
 		}
 	}
 
+	/* Build a sparse prop_specificity_map for each pseudo element.
+	 *
+	 * The map records specificity/origin that NON-VAR declarations
+	 * set during cascade, but ONLY for properties referenced by
+	 * var_refs (shorthands are expanded to their longhands).
+	 *
+	 * During var() resolution the resolved value competes against
+	 * these entries: if the var's specificity does not outrank the
+	 * map entry, the non-var value is preserved.
+	 *
+	 * Properties not referenced by any var_ref need no entry.
+	 * Properties referenced by a var_ref but never set by a
+	 * non-var declaration also have no entry — the var()
+	 * wins unconditionally for those. */
+	for (j = CSS_PSEUDO_ELEMENT_NONE; j < CSS_PSEUDO_ELEMENT_COUNT; j++) {
+		css_computed_style *s = state.results->styles[j];
+		if (s == NULL || s->var_ref_count == 0) {
+			continue;
+		}
+
+		/* Mark which longhands are referenced by var_refs
+		 * (shorthands are expanded). */
+		uint8_t seen[CSS_N_PROPERTIES];
+		memset(seen, 0, sizeof(seen));
+
+		for (uint32_t vi = 0; vi < s->var_ref_count; vi++) {
+			css_computed_var_ref_item *vr = &s->var_refs[vi];
+			if (vr->property_index < CSS_N_PROPERTIES) {
+				seen[vr->property_index] = 1;
+			} else {
+				int n;
+				const uint16_t *lh =
+					css__shorthand_longhands(
+						vr->property_index, &n);
+				for (int jj = 0; jj < n; jj++)
+					seen[lh[jj]] = 1;
+			}
+		}
+
+		/* Count entries: seen AND set by non-var cascade. */
+		uint32_t count = 0;
+		for (int k = 0; k < CSS_N_PROPERTIES; k++) {
+			if (seen[k] && state.props[k][j].set)
+				count++;
+		}
+
+		if (count > 0) {
+			s->prop_specificity_map = malloc(
+				count * sizeof(css_computed_prop_specificity));
+			if (s->prop_specificity_map != NULL) {
+				uint32_t out = 0;
+				for (int k = 0; k < CSS_N_PROPERTIES; k++) {
+					if (!seen[k])
+						continue;
+					const prop_state *ps = &state.props[k][j];
+					if (!ps->set)
+						continue;
+					s->prop_specificity_map[out]
+						.property_index = (uint16_t)k;
+					s->prop_specificity_map[out]
+						.origin = ps->origin;
+					s->prop_specificity_map[out]
+						.specificity = ps->specificity;
+					out++;
+				}
+				s->prop_specificity_count = count;
+			}
+		}
+	}
 	/* Pseudo elements, if any */
 	for (j = CSS_PSEUDO_ELEMENT_NONE + 1; j < CSS_PSEUDO_ELEMENT_COUNT; j++) {
 		state.current_pseudo = j;
@@ -1356,6 +1687,17 @@ css_error css_select_style(css_select_ctx *ctx, void *node,
 	 * computed, and the default border-{top,right,bottom,left}-color
 	 * is set to the computed value of color. */
 	if (parent == NULL) {
+		for (j = CSS_PSEUDO_ELEMENT_NONE; j < CSS_PSEUDO_ELEMENT_COUNT; j++) {
+			if (state.results->styles[j] == NULL) {
+				continue;
+			}
+
+			error = css__computed_style_resolve_var_refs(
+					&state.results->styles[j]);
+			if (error != CSS_OK)
+				goto cleanup;
+		}
+
 		/* Only compute absolute values for the base element */
 		error = css__compute_absolute_values(NULL,
 				state.results->styles[CSS_PSEUDO_ELEMENT_NONE],
@@ -1721,6 +2063,20 @@ css_error intern_strings(css_select_ctx *ctx)
 	if (error != lwc_error_ok)
 		return css_error_from_lwc_error(error);
 
+	error = lwc_intern_string(
+			"-webkit-slider-runnable-track",
+			SLEN("-webkit-slider-runnable-track"),
+			&ctx->slider_track);
+	if (error != lwc_error_ok)
+		return css_error_from_lwc_error(error);
+
+	error = lwc_intern_string(
+			"-webkit-slider-thumb",
+			SLEN("-webkit-slider-thumb"),
+			&ctx->slider_thumb);
+	if (error != lwc_error_ok)
+		return css_error_from_lwc_error(error);
+
 	return CSS_OK;
 }
 
@@ -1780,6 +2136,10 @@ void destroy_strings(css_select_ctx *ctx)
 		lwc_string_unref(ctx->before);
 	if (ctx->after != NULL)
 		lwc_string_unref(ctx->after);
+	if (ctx->slider_track != NULL)
+		lwc_string_unref(ctx->slider_track);
+	if (ctx->slider_thumb != NULL)
+		lwc_string_unref(ctx->slider_thumb);
 }
 
 css_error set_hint(css_select_state *state, css_hint *hint)
@@ -1818,8 +2178,11 @@ css_error set_initial(css_select_state *state,
 	if (prop_dispatch[prop].inherited == false ||
 			(pseudo == CSS_PSEUDO_ELEMENT_NONE && parent == NULL)) {
 		error = prop_dispatch[prop].initial(state);
-		if (error != CSS_OK)
+		if (error != CSS_OK) {
+			fprintf(stderr, "set_initial failed: prop=%u pseudo=%u err=%d\n",
+					prop, pseudo, error);
 			return error;
+		}
 	}
 
 	return CSS_OK;
@@ -2341,8 +2704,24 @@ css_error match_selector_chain(css_select_ctx *ctx,
 	state->computed = state->results->styles[pseudo];
 
 	*match_chain = true;
-	return cascade_style(((css_rule_selector *) selector->rule)->style,
-			state);
+	{
+		const css_rule_selector *r = (const css_rule_selector *) selector->rule;
+		css_error err = CSS_OK;
+
+		if (r->style != NULL) {
+			err = cascade_style(r->style, state);
+			if (err != CSS_OK) {
+				return err;
+			}
+		}
+
+		err = cascade_custom_properties(r, state);
+		if (err != CSS_OK) {
+			return err;
+		}
+
+		return cascade_var_refs(r, state);
+	}
 }
 
 css_error match_named_combinator(css_select_ctx *ctx, css_combinator type,
@@ -2781,6 +3160,10 @@ css_error match_detail(css_select_ctx *ctx, void *node,
 			*pseudo_element = CSS_PSEUDO_ELEMENT_BEFORE;
 		} else if (detail->qname.name == ctx->after) {
 			*pseudo_element = CSS_PSEUDO_ELEMENT_AFTER;
+		} else if (detail->qname.name == ctx->slider_track) {
+			*pseudo_element = CSS_PSEUDO_ELEMENT_SLIDER_TRACK;
+		} else if (detail->qname.name == ctx->slider_thumb) {
+			*pseudo_element = CSS_PSEUDO_ELEMENT_SLIDER_THUMB;
 		} else
 			*match = false;
 		break;
@@ -2855,6 +3238,266 @@ css_error cascade_style(const css_style *style, css_select_state *state)
 	return CSS_OK;
 }
 
+/**
+ * Core origin/specificity/importance comparison.
+ *
+ * Determines whether a new declaration outranks an existing one,
+ * according to the CSS cascade priority matrix:
+ *
+ *           | UA,-  UA,i  USER,-  USER,i  AUTHOR,-  AUTHOR,i
+ *           |--------------------------------------------------
+ * UA     ,- |  S     S      Y      Y        Y         Y
+ * UA     ,i |  S     S      Y      Y        Y         Y
+ * USER   ,- |  -     -      S      Y        Y         Y
+ * USER   ,i |  -     -      -      S        -         -
+ * AUTHOR ,- |  -     -      -      Y        S         Y
+ * AUTHOR ,i |  -     -      -      Y        -         S
+ *
+ * - = preserve existing   Y = apply new   S = compare specificity
+ *
+ * \return true if the new declaration outranks the existing one
+ */
+static inline bool css__origin_specificity_outranks(
+		uint8_t existing_origin, bool existing_important,
+		uint32_t existing_specificity,
+		uint8_t new_origin,      bool new_important,
+		uint32_t new_specificity)
+{
+	if (existing_origin < new_origin) {
+		if (existing_important == false ||
+				existing_origin != CSS_ORIGIN_USER) {
+			return true;
+		}
+		return false;
+	} else if (existing_origin == new_origin) {
+		if (existing_origin == CSS_ORIGIN_UA) {
+			return new_specificity >= existing_specificity;
+		} else if (existing_important == false && new_important) {
+			return true;
+		} else if (existing_important && new_important == false) {
+			return false;
+		} else {
+			return new_specificity >= existing_specificity;
+		}
+	} else {
+		if (new_origin == CSS_ORIGIN_USER && new_important) {
+			return true;
+		}
+		return false;
+	}
+}
+
+static inline bool outranks_custom_property(
+		const css_computed_custom_property_item *existing,
+		bool important,
+		css_select_state *state)
+{
+	if (existing == NULL) {
+		return true;
+	}
+
+	return css__origin_specificity_outranks(
+		existing->origin, existing->important != 0,
+		existing->specificity,
+		state->current_origin, important,
+		state->current_specificity);
+}
+
+static css_error cascade_custom_properties(const css_rule_selector *rule,
+		css_select_state *state)
+{
+	if (rule == NULL || state == NULL || state->computed == NULL) {
+		return CSS_BADPARM;
+	}
+
+	if (rule->custom_property_count == 0 || rule->custom_properties == NULL) {
+		return CSS_OK;
+	}
+
+	for (uint32_t i = 0; i < rule->custom_property_count; i++) {
+		const css_custom_property_decl *decl = &rule->custom_properties[i];
+		if (decl->name == NULL || decl->value == NULL) {
+			continue;
+		}
+
+		int found = -1;
+		for (uint32_t j = 0; j < state->computed->custom_property_count; j++) {
+			bool match = false;
+			if (lwc_string_isequal(state->computed->custom_properties[j].name,
+					decl->name, &match) == lwc_error_ok && match) {
+				found = (int) j;
+				break;
+			}
+		}
+
+		css_computed_custom_property_item *existing = NULL;
+		if (found >= 0) {
+			existing = &state->computed->custom_properties[found];
+		}
+
+		if (!outranks_custom_property(existing, decl->important != 0, state)) {
+			continue;
+		}
+
+		if (existing != NULL) {
+			if (existing->value != NULL) {
+				lwc_string_unref(existing->value);
+			}
+			existing->value = lwc_string_ref(decl->value);
+			existing->specificity = state->current_specificity;
+			existing->origin = state->current_origin;
+			existing->important = decl->important != 0;
+		} else {
+			uint32_t new_count = state->computed->custom_property_count + 1;
+			css_computed_custom_property_item *tmp = realloc(
+					state->computed->custom_properties,
+					new_count * sizeof(*tmp));
+			if (tmp == NULL) {
+				return CSS_NOMEM;
+			}
+			state->computed->custom_properties = tmp;
+
+			css_computed_custom_property_item *out =
+					&state->computed->custom_properties[new_count - 1];
+			out->name = lwc_string_ref(decl->name);
+			out->value = lwc_string_ref(decl->value);
+			out->specificity = state->current_specificity;
+			out->origin = state->current_origin;
+			out->important = decl->important != 0;
+
+			state->computed->custom_property_count = new_count;
+		}
+	}
+
+	return CSS_OK;
+}
+
+static css_error cascade_var_refs(const css_rule_selector *rule,
+		css_select_state *state)
+{
+	if (rule == NULL || state == NULL || state->computed == NULL) {
+		return CSS_BADPARM;
+	}
+
+	if (rule->var_ref_count == 0 || rule->var_refs == NULL) {
+		return CSS_OK;
+	}
+
+	for (uint32_t i = 0; i < rule->var_ref_count; i++) {
+		const css_var_ref_decl *decl = &rule->var_refs[i];
+		if (decl->value == NULL) {
+			continue;
+		}
+
+		int found = -1;
+		for (uint32_t j = 0; j < state->computed->var_ref_count; j++) {
+			bool match = false;
+			if (state->computed->var_refs[j].property_name != NULL &&
+				    decl->property_name != NULL &&
+				    lwc_string_isequal(
+					    state->computed->var_refs[j].property_name,
+					    decl->property_name, &match) == lwc_error_ok &&
+				    match) {
+				found = (int) j;
+				break;
+			}
+		}
+
+		bool outranks = false;
+		if (found < 0) {
+			outranks = true;
+		} else {
+			outranks = css__origin_specificity_outranks(
+				state->var_ref_origin[found],
+				state->var_ref_important[found] != 0,
+				state->var_ref_specificity[found],
+				state->current_origin,
+				decl->important != 0,
+				state->current_specificity);
+		}
+
+		if (!outranks) {
+			continue;
+		}
+
+		if (found >= 0) {
+			css_computed_var_ref_item *existing =
+					&state->computed->var_refs[found];
+			if (existing->value != NULL) {
+				lwc_string_unref(existing->value);
+			}
+			existing->value = lwc_string_ref(decl->value);
+			existing->property_index = decl->property_index;
+			existing->important = decl->important != 0;
+			existing->specificity = state->current_specificity;
+			existing->origin = state->current_origin;
+
+			state->var_ref_specificity[found] = state->current_specificity;
+			state->var_ref_origin[found] = state->current_origin;
+			state->var_ref_important[found] = decl->important != 0;
+		} else {
+			uint32_t new_count = state->computed->var_ref_count + 1;
+			css_computed_var_ref_item *tmp = realloc(
+					state->computed->var_refs,
+					new_count * sizeof(*tmp));
+			if (tmp == NULL) {
+				return CSS_NOMEM;
+			}
+			state->computed->var_refs = tmp;
+
+			uint32_t *tmp_spec = realloc(state->var_ref_specificity,
+					new_count * sizeof(*tmp_spec));
+			if (tmp_spec == NULL) {
+				return CSS_NOMEM;
+			}
+			state->var_ref_specificity = tmp_spec;
+
+			uint8_t *tmp_origin = realloc(state->var_ref_origin,
+					new_count * sizeof(*tmp_origin));
+			if (tmp_origin == NULL) {
+				return CSS_NOMEM;
+			}
+			state->var_ref_origin = tmp_origin;
+
+			uint8_t *tmp_imp = realloc(state->var_ref_important,
+					new_count * sizeof(*tmp_imp));
+			if (tmp_imp == NULL) {
+				return CSS_NOMEM;
+			}
+			state->var_ref_important = tmp_imp;
+
+			css_computed_var_ref_item *out =
+					&state->computed->var_refs[new_count - 1];
+			out->property_name = lwc_string_ref(decl->property_name);
+			out->value = lwc_string_ref(decl->value);
+			out->property_index = decl->property_index;
+			out->important = decl->important != 0;
+			out->specificity = state->current_specificity;
+			out->origin = state->current_origin;
+
+			state->var_ref_specificity[new_count - 1] = state->current_specificity;
+			state->var_ref_origin[new_count - 1] = state->current_origin;
+			state->var_ref_important[new_count - 1] = decl->important != 0;
+
+			state->computed->var_ref_count = new_count;
+		}
+	}
+
+	return CSS_OK;
+}
+
+bool css_outranks_var_refs(uint16_t op, bool important, css_select_state *state, bool inherit)
+{
+	(void)op;
+	(void)important;
+	(void)state;
+	(void)inherit;
+	/* This function is currently unused. var_ref outranks logic is
+	 * handled inline in cascade_var_refs() and by the shared
+	 * css__origin_specificity_outranks() helper. */
+	return true;
+}
+
 bool css__outranks_existing(uint16_t op, bool important, css_select_state *state,
 		bool inherit)
 {
@@ -2901,47 +3544,11 @@ bool css__outranks_existing(uint16_t op, bool important, css_select_state *state
 		/* Property hasn't been set before, new one wins */
 		outranks = true;
 	} else {
-		assert(CSS_ORIGIN_UA < CSS_ORIGIN_USER);
-		assert(CSS_ORIGIN_USER < CSS_ORIGIN_AUTHOR);
-
-		if (existing->origin < state->current_origin) {
-			/* New origin has more weight than existing one.
-			 * Thus, new property wins, except when the existing
-			 * one is USER, i. */
-			if (existing->important == 0 ||
-					existing->origin != CSS_ORIGIN_USER) {
-				outranks = true;
-			}
-		} else if (existing->origin == state->current_origin) {
-			/* Origins are identical, consider importance, except
-			 * for UA stylesheets, when specificity is always
-			 * considered (as importance is meaningless) */
-			if (existing->origin == CSS_ORIGIN_UA) {
-				if (state->current_specificity >=
-						existing->specificity) {
-					outranks = true;
-				}
-			} else if (existing->important == 0 && important) {
-				/* New is more important than old. */
-				outranks = true;
-			} else if (existing->important && important == false) {
-				/* Old is more important than new */
-			} else {
-				/* Same importance, consider specificity */
-				if (state->current_specificity >=
-						existing->specificity) {
-					outranks = true;
-				}
-			}
-		} else {
-			/* Existing origin has more weight than new one.
-			 * Thus, existing property wins, except when the new
-			 * one is USER, i. */
-			if (state->current_origin == CSS_ORIGIN_USER &&
-					important) {
-				outranks = true;
-			}
-		}
+		outranks = css__origin_specificity_outranks(
+			existing->origin, existing->important != 0,
+			existing->specificity,
+			state->current_origin, important,
+			state->current_specificity);
 	}
 
 	if (outranks) {
@@ -3236,10 +3843,6 @@ css_error css_element_selector_match(css_element_selector *selector,
     err = CSS_OK;
 
 cleanup:
-    /* FIXME: xue node : bloom belong to its parent */
-    if (state.node_data->bloom) {
-        state.node_data->bloom = NULL;
-    }
     css_select__finalise_selection_state(&state);
 
     struct css_node_data *node_data = NULL;
@@ -3261,5 +3864,3 @@ cleanup:
 out:
     return err;
 }
-
-

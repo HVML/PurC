@@ -18,7 +18,7 @@ css_error css__cascade_column_rule_width(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
 	return css__cascade_border_width(opv, style, state,
-			set_column_rule_width);
+			set_column_rule_width, get_column_rule_width);
 }
 
 css_error css__set_column_rule_width_from_hint(const css_hint *hint,

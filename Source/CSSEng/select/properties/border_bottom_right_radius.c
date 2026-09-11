@@ -18,33 +18,30 @@
 css_error css__cascade_border_bottom_right_radius(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_border_bottom_right_radius);
+	uint8_t type=CSS_BORDER_BOTTOM_RIGHT_RADIUS_INHERIT;css_fixed x=0,y=0;uint32_t xu=UNIT_PX,yu=UNIT_PX;if(!isInherit(opv)&&getValue(opv)==BORDER_BOTTOM_RIGHT_RADIUS_SET){type=CSS_BORDER_BOTTOM_RIGHT_RADIUS_SET;x=*((css_fixed*)style->bytecode);advance_bytecode(style,sizeof(x));xu=*((uint32_t*)style->bytecode);advance_bytecode(style,sizeof(xu));y=*((css_fixed*)style->bytecode);advance_bytecode(style,sizeof(y));yu=*((uint32_t*)style->bytecode);advance_bytecode(style,sizeof(yu));}if(css__outranks_existing(getOpcode(opv),isImportant(opv),state,isInherit(opv))){xu=css__to_css_unit(xu);yu=css__to_css_unit(yu);if(xu==CSS_UNIT_CALC)x=css__cascade_transfer_calc(style,state,opv,x);if(yu==CSS_UNIT_CALC)y=css__cascade_transfer_calc(style,state,opv,y);return set_border_bottom_right_radius(state->computed,type,x,xu,y,yu);}return CSS_OK;
 }
 
 css_error css__set_border_bottom_right_radius_from_hint(const css_hint *hint,
 		css_computed_style *style)
 {
 	return set_border_bottom_right_radius(style, hint->status,
-			hint->data.length.value, hint->data.length.unit);
+			hint->data.length.value,hint->data.length.unit,hint->data.length.value,hint->data.length.unit);
 }
 
 css_error css__initial_border_bottom_right_radius(css_select_state *state)
 {
-	return set_border_bottom_right_radius(state->computed, CSS_BORDER_BOTTOM_RIGHT_RADIUS_AUTO, 0, CSS_UNIT_PX);
+	return set_border_bottom_right_radius(state->computed,CSS_BORDER_BOTTOM_RIGHT_RADIUS_AUTO,0,CSS_UNIT_PX,0,CSS_UNIT_PX);
 }
 
 css_error css__compose_border_bottom_right_radius(const css_computed_style *parent,
 		const css_computed_style *child,
 		css_computed_style *result)
 {
-	css_fixed length = 0;
-	css_unit unit = CSS_UNIT_PX;
-	uint8_t type = get_border_bottom_right_radius(child, &length, &unit);
+	css_fixed x=0,y=0;css_unit xu=CSS_UNIT_PX,yu=CSS_UNIT_PX;uint8_t type=get_border_bottom_right_radius(child,&x,&xu,&y,&yu);
 
 	if (type == CSS_BORDER_BOTTOM_RIGHT_RADIUS_INHERIT) {
-		type = get_border_bottom_right_radius(parent, &length, &unit);
+		type=get_border_bottom_right_radius(parent,&x,&xu,&y,&yu);
 	}
 
-	return set_border_bottom_right_radius(result, type, length, unit);
+	return set_border_bottom_right_radius(result,type,x,xu,y,yu);
 }
-

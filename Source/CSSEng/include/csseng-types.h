@@ -14,6 +14,7 @@
 
 #include "csseng-wapcaplet.h"
 #include "csseng-fpmath.h"
+#include "csseng-errors.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -106,6 +107,7 @@ typedef enum css_unit {
 	CSS_UNIT_DEG                = 0x16,
 	CSS_UNIT_GRAD               = 0x17,
 	CSS_UNIT_RAD                = 0x18,
+	CSS_UNIT_TURN               = 0x22,
 
 	CSS_UNIT_MS                 = 0x19,
 	CSS_UNIT_S                  = 0x1a,
@@ -117,6 +119,7 @@ typedef enum css_unit {
 	CSS_UNIT_DPCM               = 0x1e,
 	CSS_UNIT_DPPX               = 0x1f,
 	CSS_UNIT_FR                 = 0x20,
+	CSS_UNIT_CALC               = 0x21, /* calc() / min() / max() / clamp() */
 } css_unit;
 
 typedef struct css_media_ratio {
@@ -300,6 +303,14 @@ typedef enum {
 	CSS_CALC_NODE_VAR
 } css_calc_node_type;
 
+/* CSS3: Calc Function Types for min/max/clamp */
+enum css_calc_function_e {
+	CSS_CALC_FUNC_CALC  = 0,
+	CSS_CALC_FUNC_MIN   = 1,
+	CSS_CALC_FUNC_MAX   = 2,
+	CSS_CALC_FUNC_CLAMP = 3
+};
+
 typedef struct css_calc_node {
 	css_calc_node_type type;
 	union {
@@ -332,48 +343,103 @@ typedef struct css_calc_context {
 	int32_t font_size;
 	int32_t root_font_size;
 	int32_t line_height;
+	int32_t cblock_width;   /* actual pixel width of containing block (consumer use) */
+	int32_t cblock_height;  /* actual pixel height of containing block (consumer use) */
+	int32_t viewport_width; /* vw in pixels */
+	int32_t viewport_height;/* vh in pixels */
+	float   density;        /* DPI scale factor */
+	bool    pct_is_height;  /* if true, % resolves against cblock_height; else cblock_width */
 } css_calc_context;
+
+/* Public API: evaluate a calc expression tree */
+css_error css__calc_evaluate(css_calc_node *expr,
+		css_calc_context *context, int32_t *result, uint32_t *unit);
+css_error css__calc_destroy(css_calc_node *expr);
 
 /* CSS3: Gradients */
 typedef struct css_gradient_stop {
 	uint32_t color;
-	int32_t position;
+	css_fixed position;
 	uint32_t unit;
 	bool has_position;
+	css_fixed second_position;
+	uint32_t second_unit;
+	bool has_second_position;
+	css_fixed hint;
+	uint32_t hint_unit;
+	bool has_hint;
 } css_gradient_stop;
 
 typedef struct css_linear_gradient {
-	int32_t angle;
+	css_fixed angle;
 	uint32_t angle_unit;
 	css_gradient_stop *stops;
 	uint32_t num_stops;
 	bool repeating;
 } css_linear_gradient;
 
+typedef enum css_gradient_position_anchor {
+	CSS_GRADIENT_POSITION_START = 0,
+	CSS_GRADIENT_POSITION_CENTER = 1,
+	CSS_GRADIENT_POSITION_END = 2
+} css_gradient_position_anchor;
+
 typedef struct css_radial_gradient {
 	uint32_t shape;
 	uint32_t size;
-	int32_t size_x;
-	int32_t size_y;
-	uint32_t size_unit;
-	int32_t pos_x;
-	int32_t pos_y;
-	uint32_t pos_unit;
+	css_fixed size_x;
+	css_fixed size_y;
+	uint32_t size_x_unit;
+	uint32_t size_y_unit;
+	css_fixed pos_x;
+	css_fixed pos_y;
+	uint32_t pos_x_unit;
+	uint32_t pos_y_unit;
+	uint8_t pos_x_anchor;
+	uint8_t pos_y_anchor;
 	css_gradient_stop *stops;
 	uint32_t num_stops;
 	bool repeating;
 } css_radial_gradient;
 
 typedef struct css_conic_gradient {
-	int32_t angle;
+	css_fixed angle;
 	uint32_t angle_unit;
-	int32_t pos_x;
-	int32_t pos_y;
-	uint32_t pos_unit;
+	css_fixed pos_x;
+	css_fixed pos_y;
+	uint32_t pos_x_unit;
+	uint32_t pos_y_unit;
+	uint8_t pos_x_anchor;
+	uint8_t pos_y_anchor;
 	css_gradient_stop *stops;
 	uint32_t num_stops;
 	bool repeating;
 } css_conic_gradient;
+
+/* Gradient type enumeration */
+typedef enum css_gradient_type {
+	CSS_GRADIENT_TYPE_NONE   = 0,
+	CSS_GRADIENT_TYPE_LINEAR = 1,
+	CSS_GRADIENT_TYPE_RADIAL = 2,
+	CSS_GRADIENT_TYPE_CONIC  = 3
+} css_gradient_type;
+
+/* Union wrapper for all gradient types */
+typedef struct css_gradient {
+	css_gradient_type type;
+	union {
+		css_linear_gradient linear;
+		css_radial_gradient radial;
+		css_conic_gradient conic;
+	};
+} css_gradient;
+
+/* Optional computed-style payload.  Keeping the count in this allocation
+ * leaves only one pointer in every css_computed_style. */
+typedef struct css_computed_gradient_list {
+	uint32_t count;
+	css_gradient gradients[];
+} css_computed_gradient_list;
 
 /* CSS3: @keyframes */
 typedef struct css_keyframe_selector {
@@ -502,11 +568,32 @@ typedef struct css_container {
 	void *style;           /* css_computed_style* */
 } css_container;
 
-/* CSS3: Transform List */
-typedef struct css_transform_list {
-	void **transforms;
-	uint32_t num_transforms;
-} css_transform_list;
+/* CSS Transforms Level 1: computed 2D transform list. A CSS_UNIT_CALC
+ * argument stores a computed-style calc index in value. */
+typedef enum css_transform_function_type {
+	CSS_TRANSFORM_FUNCTION_MATRIX,
+	CSS_TRANSFORM_FUNCTION_TRANSLATE,
+	CSS_TRANSFORM_FUNCTION_TRANSLATE_X,
+	CSS_TRANSFORM_FUNCTION_TRANSLATE_Y,
+	CSS_TRANSFORM_FUNCTION_SCALE,
+	CSS_TRANSFORM_FUNCTION_SCALE_X,
+	CSS_TRANSFORM_FUNCTION_SCALE_Y,
+	CSS_TRANSFORM_FUNCTION_ROTATE,
+	CSS_TRANSFORM_FUNCTION_SKEW,
+	CSS_TRANSFORM_FUNCTION_SKEW_X,
+	CSS_TRANSFORM_FUNCTION_SKEW_Y
+} css_transform_function_type;
+
+typedef struct css_transform_value {
+	css_fixed value;
+	css_unit unit;
+} css_transform_value;
+
+typedef struct css_transform_function {
+	css_transform_function_type type;
+	uint8_t nargs;
+	css_transform_value args[6];
+} css_transform_function;
 
 #ifdef __cplusplus
 }

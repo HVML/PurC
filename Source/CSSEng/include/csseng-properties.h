@@ -201,8 +201,63 @@ enum css_properties_e {
 	CSS_PROP_GRID_AUTO_ROWS = 0xb7,
 	CSS_PROP_GRID_AUTO_COLUMNS = 0xb8,
 	CSS_PROP_GRID_AREA = 0xb9,
+	CSS_PROP_BOX_SHADOW = 0xba,
+	/* Appended to preserve existing opcode values */
+	CSS_PROP_BACKGROUND_CLIP = 0xbb,
+	CSS_PROP_BACKGROUND_ORIGIN = 0xbc,
+	CSS_PROP_BORDER_IMAGE_SOURCE = 0xbd,
+	CSS_PROP_BORDER_IMAGE_SLICE = 0xbe,
+	CSS_PROP_BORDER_IMAGE_WIDTH = 0xbf,
+	CSS_PROP_BORDER_IMAGE_OUTSET = 0xc0,
+	CSS_PROP_BORDER_IMAGE_REPEAT = 0xc1,
+	CSS_PROP_ASPECT_RATIO = 0xc2,
+	CSS_PROP_TRANSFORM_ORIGIN = 0xc3,
 
-	CSS_N_PROPERTIES
+	CSS_N_PROPERTIES,
+
+	/* Pseudo-indices for shorthand properties.
+	 * These are used in var_refs[].property_index so that
+	 * shorthand expansion can use a numeric table lookup
+	 * instead of string comparisons.
+	 * Values are strictly > CSS_N_PROPERTIES so that
+	 * CSS_N_PROPERTIES itself remains the sentinel for
+	 * "not a real property" (e.g. CUSTOM_PROPERTY, VAR).
+	 * Order MUST match css__shorthand_table[] in select.c. */
+	CSS_SHORTHAND_BACKGROUND = CSS_N_PROPERTIES + 1,
+	CSS_SHORTHAND_BORDER,
+	CSS_SHORTHAND_BORDER_BOTTOM,
+	CSS_SHORTHAND_BORDER_IMAGE,
+	CSS_SHORTHAND_BORDER_RADIUS,
+	CSS_SHORTHAND_BORDER_COLOR,
+	CSS_SHORTHAND_BORDER_LEFT,
+	CSS_SHORTHAND_BORDER_RIGHT,
+	CSS_SHORTHAND_BORDER_STYLE,
+	CSS_SHORTHAND_BORDER_TOP,
+	CSS_SHORTHAND_BORDER_WIDTH,
+	CSS_SHORTHAND_COLUMNS,
+	CSS_SHORTHAND_COLUMN_RULE,
+	CSS_SHORTHAND_CUE,
+	CSS_SHORTHAND_FLEX,
+	CSS_SHORTHAND_FLEX_FLOW,
+	CSS_SHORTHAND_FONT,
+	CSS_SHORTHAND_LIST_STYLE,
+	CSS_SHORTHAND_MARGIN,
+	CSS_SHORTHAND_OUTLINE,
+	CSS_SHORTHAND_OVERFLOW,
+	CSS_SHORTHAND_PADDING,
+	CSS_SHORTHAND_PAUSE,
+	CSS_SHORTHAND_GAP,
+	CSS_SHORTHAND_GRID_GAP,
+	CSS_SHORTHAND_GRID_TEMPLATE,
+	CSS_SHORTHAND_INSET,
+
+	CSS_SHORTHAND_MAX
+};
+
+enum css_aspect_ratio_e {
+	CSS_ASPECT_RATIO_INHERIT = 0x0,
+	CSS_ASPECT_RATIO_AUTO = 0x1,
+	CSS_ASPECT_RATIO_SET = 0x2
 };
 
 enum css_color_e {
@@ -248,6 +303,13 @@ enum css_background_attachment_e {
 	CSS_BACKGROUND_ATTACHMENT_SCROLL	= 0x2
 };
 
+enum css_background_clip_e {
+	CSS_BACKGROUND_CLIP_INHERIT		= 0x0,
+	CSS_BACKGROUND_CLIP_BORDER_BOX		= 0x1,
+	CSS_BACKGROUND_CLIP_PADDING_BOX		= 0x2,
+	CSS_BACKGROUND_CLIP_CONTENT_BOX		= 0x3
+};
+
 enum css_background_color_e {
 	CSS_BACKGROUND_COLOR_INHERIT		= CSS_COLOR_INHERIT,
 	CSS_BACKGROUND_COLOR_DEFAULT	= CSS_COLOR_DEFAULT,
@@ -260,6 +322,13 @@ enum css_background_image_e {
 	/* Consult pointer in struct to determine which */
 	CSS_BACKGROUND_IMAGE_NONE		= 0x1,
 	CSS_BACKGROUND_IMAGE_IMAGE		= 0x1
+};
+
+enum css_background_origin_e {
+	CSS_BACKGROUND_ORIGIN_INHERIT		= 0x0,
+	CSS_BACKGROUND_ORIGIN_BORDER_BOX	= 0x1,
+	CSS_BACKGROUND_ORIGIN_PADDING_BOX	= 0x2,
+	CSS_BACKGROUND_ORIGIN_CONTENT_BOX	= 0x3
 };
 
 enum css_background_position_e {
@@ -313,6 +382,57 @@ enum css_border_width_e {
 	CSS_BORDER_WIDTH_MEDIUM			= 0x2,
 	CSS_BORDER_WIDTH_THICK			= 0x3,
 	CSS_BORDER_WIDTH_WIDTH			= 0x4
+};
+
+enum css_border_image_source_e {
+	CSS_BORDER_IMAGE_SOURCE_INHERIT		= 0x0,
+	/* Consult pointer in struct to determine which */
+	CSS_BORDER_IMAGE_SOURCE_NONE		= 0x1,
+	CSS_BORDER_IMAGE_SOURCE_IMAGE		= 0x1
+};
+
+enum css_border_image_repeat_e {
+	CSS_BORDER_IMAGE_REPEAT_INHERIT		= 0x0,
+	CSS_BORDER_IMAGE_REPEAT_SET		= 0x1
+};
+
+enum css_border_image_repeat_value_e {
+	CSS_BORDER_IMAGE_REPEAT_STRETCH		= 0x0,
+	CSS_BORDER_IMAGE_REPEAT_REPEAT		= 0x1,
+	CSS_BORDER_IMAGE_REPEAT_ROUND		= 0x2,
+	CSS_BORDER_IMAGE_REPEAT_SPACE		= 0x3
+};
+
+enum css_border_image_slice_e {
+	CSS_BORDER_IMAGE_SLICE_INHERIT		= 0x0,
+	CSS_BORDER_IMAGE_SLICE_SET		= 0x1
+};
+
+enum css_border_image_slice_value_type_e {
+	CSS_BORDER_IMAGE_SLICE_NUMBER		= 0x0,
+	CSS_BORDER_IMAGE_SLICE_PERCENT		= 0x1
+};
+
+enum css_border_image_width_e {
+	CSS_BORDER_IMAGE_WIDTH_INHERIT		= 0x0,
+	CSS_BORDER_IMAGE_WIDTH_SET		= 0x1
+};
+
+enum css_border_image_width_value_type_e {
+	CSS_BORDER_IMAGE_WIDTH_AUTO		= 0x0,
+	CSS_BORDER_IMAGE_WIDTH_NUMBER		= 0x1,
+	CSS_BORDER_IMAGE_WIDTH_LENGTH		= 0x2,
+	CSS_BORDER_IMAGE_WIDTH_PERCENT		= 0x3
+};
+
+enum css_border_image_outset_e {
+	CSS_BORDER_IMAGE_OUTSET_INHERIT		= 0x0,
+	CSS_BORDER_IMAGE_OUTSET_SET		= 0x1
+};
+
+enum css_border_image_outset_value_type_e {
+	CSS_BORDER_IMAGE_OUTSET_NUMBER		= 0x0,
+	CSS_BORDER_IMAGE_OUTSET_LENGTH		= 0x1
 };
 
 enum css_bottom_e {
@@ -1076,6 +1196,17 @@ enum css_text_shadow_e {
     CSS_TEXT_SHADOW_COLOR       = (1<<3)
 };
 
+enum css_box_shadow_e {
+    CSS_BOX_SHADOW_INHERIT     = 0x0,
+    CSS_BOX_SHADOW_NONE        = 0x40,
+    CSS_BOX_SHADOW_OFFSET_X    = (1<<0),
+    CSS_BOX_SHADOW_OFFSET_Y    = (1<<1),
+    CSS_BOX_SHADOW_BLUR        = (1<<2),
+    CSS_BOX_SHADOW_SPREAD      = (1<<3),
+    CSS_BOX_SHADOW_COLOR       = (1<<4),
+    CSS_BOX_SHADOW_INSET       = (1<<5)
+};
+
 enum css_word_break_e {
     CSS_WORD_BREAK_INHERIT        = 0x0,
     CSS_WORD_BREAK_NORMAL         = 0x1,
@@ -1323,10 +1454,14 @@ enum css_text_rendering_e {
 };
 
 enum css_transform_e {
-    CSS_TRANSFORM_INHERIT        = 0x0,
-    /* Consult pointer in struct to determine which */
-    CSS_TRANSFORM_URI            = 0x1,
-    CSS_TRANSFORM_NONE           = 0x1
+	CSS_TRANSFORM_INHERIT = 0x0,
+	CSS_TRANSFORM_NONE = 0x1,
+	CSS_TRANSFORM_SET = 0x2
+};
+
+enum css_transform_origin_e {
+	CSS_TRANSFORM_ORIGIN_INHERIT = 0x0,
+	CSS_TRANSFORM_ORIGIN_SET = 0x1
 };
 
 

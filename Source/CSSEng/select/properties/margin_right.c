@@ -17,7 +17,7 @@
 css_error css__cascade_margin_right(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length_auto(opv, style, state, set_margin_right);
+	return css__cascade_length_auto(opv, style, state, set_margin_right, get_margin_right);
 }
 
 css_error css__set_margin_right_from_hint(const css_hint *hint,

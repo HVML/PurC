@@ -25,10 +25,12 @@
 PROPERTY_FUNCS(align_content);
 PROPERTY_FUNCS(align_items);
 PROPERTY_FUNCS(align_self);
+PROPERTY_FUNCS(aspect_ratio);
 PROPERTY_FUNCS(azimuth);
 PROPERTY_FUNCS(background_attachment);
 PROPERTY_FUNCS(background_color);
 PROPERTY_FUNCS(background_image);
+void css__computed_background_gradients_destroy(css_computed_style *style);
 PROPERTY_FUNCS(background_position);
 PROPERTY_FUNCS(background_repeat);
 PROPERTY_FUNCS(border_collapse);
@@ -198,6 +200,7 @@ PROPERTY_FUNCS(stroke_miterlimit);
 PROPERTY_FUNCS(text_anchor);
 PROPERTY_FUNCS(text_rendering);
 PROPERTY_FUNCS(transform);
+PROPERTY_FUNCS(transform_origin);
 PROPERTY_FUNCS(line_break);
 PROPERTY_FUNCS(appearance);
 PROPERTY_FUNCS(_foil_color_info);
@@ -207,7 +210,15 @@ PROPERTY_FUNCS(_foil_color_success);
 PROPERTY_FUNCS(_foil_color_primary);
 PROPERTY_FUNCS(_foil_color_secondary);
 PROPERTY_FUNCS(_foil_candidate_marks);
+PROPERTY_FUNCS(box_shadow);
 PROPERTY_FUNCS(background_size);
+PROPERTY_FUNCS(background_clip);
+PROPERTY_FUNCS(background_origin);
+PROPERTY_FUNCS(border_image_source);
+PROPERTY_FUNCS(border_image_slice);
+PROPERTY_FUNCS(border_image_width);
+PROPERTY_FUNCS(border_image_outset);
+PROPERTY_FUNCS(border_image_repeat);
 
 #undef PROPERTY_FUNCS
 

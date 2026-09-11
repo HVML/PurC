@@ -34,6 +34,19 @@ typedef struct css_style {
 	struct css_stylesheet *sheet; /**< containing sheet */
 } css_style;
 
+typedef struct css_custom_property_decl {
+	lwc_string *name;
+	lwc_string *value;
+	uint8_t important;
+} css_custom_property_decl;
+
+typedef struct css_var_ref_decl {
+	lwc_string *property_name;
+	lwc_string *value;
+	uint16_t property_index;
+	uint8_t important;
+} css_var_ref_decl;
+
 typedef enum css_selector_type {
 	CSS_SELECTOR_ELEMENT,
 	CSS_SELECTOR_CLASS,
@@ -103,8 +116,26 @@ typedef enum css_rule_type {
 	CSS_RULE_IMPORT,
 	CSS_RULE_MEDIA,
 	CSS_RULE_FONT_FACE,
-	CSS_RULE_PAGE
+	CSS_RULE_PAGE,
+	CSS_RULE_PROPERTY
 } css_rule_type;
+
+/**
+ * @property rule data: a registered custom property definition.
+ *
+ * Maps to the CSS @property at-rule:
+ *   @property --my-prop {
+ *     syntax: "<length>";
+ *     inherits: false;
+ *     initial-value: 0px;
+ *   }
+ */
+typedef struct css_property_def {
+	lwc_string *name;	      /**< "--my-prop" */
+	lwc_string *syntax;	      /**< syntax descriptor (e.g. "*", "<length>") */
+	char *initial_value;	      /**< initial-value descriptor, owned, or NULL */
+	bool inherits;		      /**< inherits descriptor */
+} css_property_def;
 
 typedef enum css_rule_parent_type {
 	CSS_RULE_PARENT_STYLESHEET,
@@ -129,6 +160,12 @@ typedef struct css_rule_selector {
 
 	css_selector **selectors;
 	css_style *style;
+
+	uint32_t custom_property_count;
+	struct css_custom_property_decl *custom_properties;
+
+	uint32_t var_ref_count;
+	struct css_var_ref_decl *var_refs;
 } css_rule_selector;
 
 typedef struct css_rule_media {
@@ -145,6 +182,12 @@ typedef struct css_rule_font_face {
 
 	struct css_font_face *font_face;
 } css_rule_font_face;
+
+typedef struct css_rule_property {
+	css_rule base;
+
+	struct css_property_def *prop_def;
+} css_rule_property;
 
 typedef struct css_rule_page {
 	css_rule base;
@@ -213,6 +256,15 @@ struct css_stylesheet {
 						 * length in entries */
 	uint32_t string_vector_c;               /**< The number of string
 						 * vector entries used */
+
+	css_calc_node **calc_trees;   /**< calc() expression trees, indexed by a
+				       * sheet-global monotonic index that is
+				       * stored in the property bytecode. Being
+				       * sheet-global means merging per-declaration
+				       * styles never collides indices. Owned by
+				       * the sheet; freed in stylesheet destroy. */
+	uint32_t calc_tree_count;     /**< number of entries in calc_trees */
+	uint32_t calc_tree_alloc;     /**< allocated size of calc_trees */
 };
 
 css_error css__stylesheet_style_create(css_stylesheet *sheet,
@@ -222,6 +274,7 @@ css_error css__stylesheet_style_vappend(css_style *style, uint32_t style_count,
 		...);
 css_error css__stylesheet_style_destroy(css_style *style);
 css_error css__stylesheet_merge_style(css_style *target, css_style *style);
+css_fixed css__stylesheet_style_store_calc(css_style *style, css_calc_node *calc);
 
 /** Helper function to avoid distinct buildOPV call */
 static inline css_error css__stylesheet_style_appendOPV(css_style *style,
@@ -265,6 +318,13 @@ css_error css__stylesheet_rule_add_selector(css_stylesheet *sheet,
 
 css_error css__stylesheet_rule_append_style(css_stylesheet *sheet,
 		css_rule *rule, css_style *style);
+
+css_error css__stylesheet_rule_append_custom_property(css_stylesheet *sheet,
+		css_rule *rule, lwc_string *name, lwc_string *value, bool important);
+
+css_error css__stylesheet_rule_append_var_ref(css_stylesheet *sheet,
+		css_rule *rule, lwc_string *property_name, lwc_string *value,
+		uint16_t property_index, bool important);
 
 css_error css__stylesheet_rule_set_charset(css_stylesheet *sheet,
 		css_rule *rule, lwc_string *charset);

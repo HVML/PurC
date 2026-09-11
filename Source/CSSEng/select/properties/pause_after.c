@@ -18,7 +18,7 @@ css_error css__cascade_pause_after(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
 	/** \todo pause-after */
-	return css__cascade_length(opv, style, state, NULL);
+	return css__cascade_length(opv, style, state, NULL, NULL);
 }
 
 css_error css__set_pause_after_from_hint(const css_hint *hint,

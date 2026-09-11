@@ -5,6 +5,8 @@
  * Copyright 2017 Lucas Neves <lcneves@gmail.com>
  */
 
+#include <stdint.h>
+
 #include "bytecode/bytecode.h"
 #include "bytecode/opcodes.h"
 #include "select/propset.h"
@@ -43,7 +45,37 @@ css_error css__cascade_flex_basis(uint32_t opv, css_style *style,
 
 	if (css__outranks_existing(getOpcode(opv), isImportant(opv), state,
 			isInherit(opv))) {
-		return set_flex_basis(state->computed, value, length, unit);
+		/* For calc(): reclaim old tree, then transfer_calc() copies the
+		 * new tree into computed and returns the computed-local calc_index.
+		 * Store this index so css_computed_style_get_calc finds the tree. */
+		css_fixed stored_length = length;
+		if (unit == CSS_UNIT_CALC) {
+			/* Reclaim old calc tree if present */
+			{
+				css_fixed old_len;
+				css_unit old_unit;
+				uint8_t old_type = get_flex_basis(state->computed,
+						&old_len, &old_unit);
+				(void)old_type;
+				if (old_unit == CSS_UNIT_CALC &&
+						(uint32_t)old_len <
+						state->computed->calc_expression_count) {
+					css_calc_node *old_tree =
+						state->computed->calc_expressions[
+							(uint32_t)old_len];
+					if (old_tree != NULL) {
+						css__calc_destroy(old_tree);
+						state->computed->calc_expressions[
+							(uint32_t)old_len] = NULL;
+					}
+				}
+			}
+			stored_length = (css_fixed)css__cascade_transfer_calc(
+					style, state, opv, length);
+			if ((uint32_t)stored_length == UINT32_MAX)
+				return CSS_INVALID;
+		}
+		return set_flex_basis(state->computed, value, stored_length, unit);
 	}
 
 	return CSS_OK;
@@ -70,9 +102,7 @@ css_error css__compose_flex_basis(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_flex_basis(child, &length, &unit);
 
-	if (type == CSS_FLEX_BASIS_INHERIT) {
-		type = get_flex_basis(parent, &length, &unit);
-	}
+	/* flex-basis is non-inherited: do NOT fall back to parent */
 
 	return set_flex_basis(result, type, length, unit);
 }

@@ -34,6 +34,8 @@ css_error css__computed_style_create(css_computed_style **result);
 css_error css__computed_style_initialise(css_computed_style *style,
 		struct css_select_handler *handler, void *pw);
 
+css_error css__computed_style_resolve_var_refs(css_computed_style **style);
+
 css_error css__compute_absolute_values(const css_computed_style *parent,
 		css_computed_style *style,
 		css_error (*compute_font_size)(void *pw,

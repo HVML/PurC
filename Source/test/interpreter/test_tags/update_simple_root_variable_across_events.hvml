@@ -1,0 +1,23 @@
+#!/usr/bin/purc
+
+# RESULT: "12"
+
+<!DOCTYPE hvml>
+<hvml target="void">
+    <body>
+        <init as="state" with="" at="_root" />
+        <init as="bus" with="[]" at="_root" />
+
+        <observe on="$bus" for="event:first">
+            <update on="$state" with="$STR.join($state, '1')" />
+            <fire on="$bus" for="event:second" />
+        </observe>
+
+        <observe on="$bus" for="event:second">
+            <update on="$state" with="$STR.join($state, '2')" />
+            <exit with="$state" />
+        </observe>
+
+        <fire on="$bus" for="event:first" />
+    </body>
+</hvml>

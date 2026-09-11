@@ -17,7 +17,7 @@
 css_error css__cascade_padding_right(uint32_t opv, css_style *style,
 		css_select_state *state)
 {
-	return css__cascade_length(opv, style, state, set_padding_right);
+	return css__cascade_length(opv, style, state, set_padding_right, get_padding_right);
 }
 
 css_error css__set_padding_right_from_hint(const css_hint *hint,
@@ -41,7 +41,7 @@ css_error css__compose_padding_right(const css_computed_style *parent,
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_padding_right(child, &length, &unit);
 
-	if (type == CSS_PADDING_INHERIT) {
+	if (type != CSS_PADDING_SET) {
 		type = get_padding_right(parent, &length, &unit);
 	}
 

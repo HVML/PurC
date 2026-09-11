@@ -110,6 +110,7 @@ void css__make_style_important(css_style *style)
 				break;
 
 			case CSS_PROP_BACKGROUND_IMAGE:
+			case CSS_PROP_BORDER_IMAGE_SOURCE:
 			case CSS_PROP_CUE_AFTER:
 			case CSS_PROP_CUE_BEFORE:
 			case CSS_PROP_LIST_STYLE_IMAGE:
@@ -120,8 +121,24 @@ void css__make_style_important(css_style *style)
 				assert(BACKGROUND_IMAGE_URI ==
 				       (enum op_background_image)LIST_STYLE_IMAGE_URI);
 
-				if (value == BACKGROUND_IMAGE_URI)
+				if (value == BACKGROUND_IMAGE_URI ||
+						value == BORDER_IMAGE_SOURCE_URI)
 					offset++; /* string table entry */
+				break;
+
+			case CSS_PROP_BORDER_IMAGE_SLICE:
+				if (value == BORDER_IMAGE_SLICE_SET)
+					offset += 9; /* descriptor + 4 values + 4 units */
+				break;
+
+			case CSS_PROP_BORDER_IMAGE_WIDTH:
+				if (value == BORDER_IMAGE_WIDTH_SET)
+					offset += 9; /* descriptor + 4 values + 4 units */
+				break;
+
+			case CSS_PROP_BORDER_IMAGE_OUTSET:
+				if (value == BORDER_IMAGE_OUTSET_SET)
+					offset += 9; /* descriptor + 4 values + 4 units */
 				break;
 
 			case CSS_PROP_BACKGROUND_POSITION:
@@ -164,6 +181,7 @@ void css__make_style_important(css_style *style)
 			case CSS_PROP_WIDTH:
 			case CSS_PROP_COLUMN_WIDTH:
 			case CSS_PROP_COLUMN_GAP:
+			case CSS_PROP_ROW_GAP:
 				assert(BOTTOM_SET == (enum op_bottom)LEFT_SET);
 				assert(BOTTOM_SET == (enum op_bottom)RIGHT_SET);
 				assert(BOTTOM_SET == (enum op_bottom)TOP_SET);
@@ -172,6 +190,7 @@ void css__make_style_important(css_style *style)
 				assert(BOTTOM_SET == (enum op_bottom)WIDTH_SET);
 				assert(BOTTOM_SET == (enum op_bottom)COLUMN_WIDTH_SET);
 				assert(BOTTOM_SET == (enum op_bottom)COLUMN_GAP_SET);
+				assert(BOTTOM_SET == (enum op_bottom)ROW_GAP_SET);
 
 				if (value == BOTTOM_SET)
 					offset += 2; /* length + units */
