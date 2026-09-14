@@ -10,7 +10,7 @@ typedef struct { uint8_t type; css_fixed x,y,blur; uint32_t xu,yu,bu; css_color 
 static css_error parse_layer(css_language *c,const parserutils_vector *v,int *ctx,css_style *result,tmp_shadow *out)
 {
  css_fixed len[3]={0};uint32_t unit[3]={UNIT_PX,UNIT_PX,UNIT_PX};uint32_t n=0;bool color=false;uint16_t cv=0;uint32_t cc=0;
- while(true){consumeWhitespace(v,ctx);const css_token *t=parserutils_vector_peek(v,*ctx);if(!t||tokenIsChar(t,','))break;
+ while(true){consumeWhitespace(v,ctx);const css_token *t=parserutils_vector_peek(v,*ctx);if(!t||tokenIsChar(t,',')||css__parse_is_important_boundary(t))break;
   if(t->type==CSS_TOKEN_IDENT||t->type==CSS_TOKEN_HASH||t->type==CSS_TOKEN_FUNCTION){int cctx=*ctx;if(css__parse_colour_specifier(c,v,&cctx,&cv,&cc)==CSS_OK){if(color)return CSS_INVALID;color=true;*ctx=cctx;continue;}}
   if(n>=3)return CSS_INVALID;int lctx=*ctx;css_error e=css__parse_unit_specifier(c,v,&lctx,UNIT_PX,&len[n],&unit[n],result);if(e!=CSS_OK||unit[n]&(UNIT_ANGLE|UNIT_TIME|UNIT_FREQ|UNIT_PCT))return CSS_INVALID;if(n==2&&unit[n]!=UNIT_CALC&&len[n]<0)return CSS_INVALID;*ctx=lctx;n++;
  }

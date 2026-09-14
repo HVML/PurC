@@ -121,6 +121,10 @@ css_error css__compose_stroke_dasharray(const css_computed_style *parent,
     css_unit* units = NULL;
 
     uint8_t type = get_stroke_dasharray(child, &size, &values, &units);
+    if (css__computed_array_get_failed(type, CSS_STROKE_DASHARRAY_SET,
+            size, values, units)) {
+        return CSS_NOMEM;
+    }
     if (type == CSS_STROKE_DASHARRAY_INHERIT) {
         if (values != NULL)
         {
@@ -131,6 +135,10 @@ css_error css__compose_stroke_dasharray(const css_computed_style *parent,
             free(units);
         }
         type = get_stroke_dasharray(parent, &size, &values, &units);
+        if (css__computed_array_get_failed(type, CSS_STROKE_DASHARRAY_SET,
+                size, values, units)) {
+            return CSS_NOMEM;
+        }
     }
 
     error = set_stroke_dasharray(result, type, size, values, units);
@@ -144,4 +152,3 @@ css_error css__compose_stroke_dasharray(const css_computed_style *parent,
     }
     return error;
 }
-

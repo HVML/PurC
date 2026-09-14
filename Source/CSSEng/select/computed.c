@@ -13,6 +13,7 @@
 #include "parser-input/inputstream.h"
 #include "parser-utils/vector.h"
 #include "parse/propstrings.h"
+#include "parse/language.h"
 #include "parse/properties/properties.h"
 #include "select/arena.h"
 #include "select/computed.h"
@@ -24,8 +25,8 @@
 #include "utils/parserutilserror.h"
 #include "utils/utils.h"
 
-css_calc_node *css__calc_deep_copy(css_calc_node *expr);
 void css__computed_background_gradients_destroy(css_computed_style *style);
+void css__computed_filter_properties_destroy(css_computed_style *style);
 
 uint8_t get_row_gap(const css_computed_style *style, css_fixed *length, css_unit *unit);
 uint8_t get_grid_template_areas(const css_computed_style *style, lwc_string ***rows);
@@ -395,6 +396,8 @@ static css_error css__cascade_style_unconditional(css_computed_style *style,
 		css_code_t opv = *s.bytecode;
 		advance_bytecode(&s, sizeof(opv));
 		opcode_t op = getOpcode(opv);
+		if (op >= CSS_N_PROPERTIES)
+			return CSS_INVALID;
 		css_error error = prop_dispatch[op].cascade(opv, &s, &state);
 		if (error != CSS_OK) {
 			return error;
@@ -756,6 +759,33 @@ static css_error css__computed_style_clone(const css_computed_style *src,
 		return error;
 	}
 
+	/* Preserve the source calc index space before property composition.
+	 * Property-specific compose functions may append private copies and
+	 * rewrite their own indexes; they must not subsequently be overwritten.
+	 * Those properties deliberately retain independent appended copies: the
+	 * current calc arena has no reference counts and overwrite paths destroy
+	 * slots directly, so sharing an equal pre-copied slot is unsafe. This
+	 * trades one extra clone-time copy for unambiguous slot ownership. */
+	if (src->calc_expression_count > 0 && src->calc_expressions != NULL) {
+		dst->calc_expression_count = src->calc_expression_count;
+		dst->calc_expressions = calloc((size_t)src->calc_expression_count,
+				sizeof(css_calc_node *));
+		if (dst->calc_expressions == NULL) {
+			css_computed_style_destroy(dst);
+			return CSS_NOMEM;
+		}
+		for (uint32_t i = 0; i < src->calc_expression_count; i++) {
+			if (src->calc_expressions[i] != NULL) {
+				dst->calc_expressions[i] =
+					css__calc_deep_copy(src->calc_expressions[i]);
+				if (dst->calc_expressions[i] == NULL) {
+					css_computed_style_destroy(dst);
+					return CSS_NOMEM;
+				}
+			}
+		}
+	}
+
 	for (size_t i = 0; i < CSS_N_PROPERTIES; i++) {
 		error = prop_dispatch[i].compose(src, src, dst);
 		if (error != CSS_OK) {
@@ -833,29 +863,6 @@ static css_error css__computed_style_clone(const css_computed_style *src,
 				sizeof(css_computed_prop_specificity));
 			dst->prop_specificity_count =
 				src->prop_specificity_count;
-		}
-	}
-
-	/* Deep-copy calc() expression trees so the clone owns independent
-	 * copies. Without this, resolve_var_refs_atomic() would drop the
-	 * trees when it destroys the source style. */
-	if (src->calc_expression_count > 0 && src->calc_expressions != NULL) {
-		dst->calc_expression_count = src->calc_expression_count;
-		dst->calc_expressions = calloc((size_t)src->calc_expression_count,
-				sizeof(css_calc_node *));
-		if (dst->calc_expressions == NULL) {
-			css_computed_style_destroy(dst);
-			return CSS_NOMEM;
-		}
-		for (uint32_t i = 0; i < src->calc_expression_count; i++) {
-			if (src->calc_expressions[i] != NULL) {
-				dst->calc_expressions[i] =
-					css__calc_deep_copy(src->calc_expressions[i]);
-				if (dst->calc_expressions[i] == NULL) {
-					css_computed_style_destroy(dst);
-					return CSS_NOMEM;
-				}
-			}
 		}
 	}
 
@@ -1148,12 +1155,17 @@ css_error css_computed_style_destroy(css_computed_style *style)
     if (style->i.grid_template_columns != NULL)
     {
         free(style->i.grid_template_columns);
+        free(style->i.grid_template_columns_unit);
     }
 
     if (style->i.grid_template_rows != NULL)
     {
         free(style->i.grid_template_rows);
+        free(style->i.grid_template_rows_unit);
     }
+
+    free(style->i.stroke_dasharray);
+    free(style->i.stroke_dasharray_unit);
 
 	if (style->box_shadow != NULL) {
 		free(style->box_shadow);
@@ -1195,6 +1207,8 @@ css_error css_computed_style_destroy(css_computed_style *style)
 		style->prop_specificity_map = NULL;
 		style->prop_specificity_count = 0;
 	}
+
+	css__computed_filter_properties_destroy(style);
 
 	if (style->calc_expressions != NULL) {
 		for (uint32_t i = 0; i < style->calc_expression_count; i++) {
@@ -3572,10 +3586,19 @@ uint8_t css_computed_fill_rule(const css_computed_style *style)
     return get_fill_rule(style);
 }
 
-uint8_t css_computed_filter(const css_computed_style *style,
-        lwc_string **string)
+const css_computed_filter_list *css_computed_filters(
+        const css_computed_style *style)
 {
-    return get_filter(style, string);
+    if (style == NULL || style->filter_properties == NULL)
+        return NULL;
+    return style->filter_properties;
+}
+
+uint8_t css_computed_filter_type(const css_computed_style *style)
+{
+    if (style == NULL)
+        return CSS_FILTER_INHERIT;
+    return get_filter(style, NULL);
 }
 
 uint8_t css_computed_flood_color(const css_computed_style *style,

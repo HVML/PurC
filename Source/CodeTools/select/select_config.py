@@ -184,7 +184,7 @@ style = {
     ('fill', 3, None, None, 'CSS_FILL_NONE', None, ('get', 'set')),
     ('fill_opacity', 1, 'fixed', 'CSS_FILL_OPACITY_SET'),
     ('fill_rule', 3),
-    ('filter', 1, 'string'),
+    ('filter', 1, None, None, 'CSS_FILTER_SET', None, ('get', 'set')),
     ('flood_color', 1, 'color'),
     ('flood_opacity', 1, 'fixed', 'CSS_FLOOD_OPACITY_SET'),
     ('font_stretch', 5),

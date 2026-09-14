@@ -15,6 +15,18 @@ uint32_t generic_destroy_number(void *bytecode);
 
 css_unit css__to_css_unit(uint32_t u);
 
+/**
+ * Variable-length computed getters keep the stored type on allocation
+ * failure, but return a zero count and NULL arrays. Callers use this helper
+ * only for properties whose SET form is guaranteed to contain an item.
+ */
+static inline bool css__computed_array_get_failed(uint8_t type,
+        uint8_t set_type, int32_t size, const css_fixed *values,
+        const css_unit *units)
+{
+    return type == set_type && size == 0 && values == NULL && units == NULL;
+}
+
 /** Getter for length-based properties (returns type, length, unit) */
 typedef uint8_t (*css_length_getter)(const css_computed_style *, css_fixed *, css_unit *);
 
@@ -58,6 +70,9 @@ css_error css__cascade_number(uint32_t opv, css_style *style,
 		css_error (*fun)(css_computed_style *, uint8_t, css_fixed));
 uint32_t css__cascade_transfer_calc(css_style *style,
 		css_select_state *state, uint32_t opv, css_fixed calc_index);
+css_error css__copy_computed_calc(const css_computed_style *source,
+		css_computed_style *destination, uint32_t source_index,
+		uint32_t *destination_index);
 void css__cascade_destroy_old_calc(css_computed_style *computed,
 		css_length_getter getter);
 css_error css__cascade_page_break_after_before_inside(uint32_t opv,

@@ -406,6 +406,7 @@ PURC_EXECUTABLE_DECLARE(test_calc_xgui_flow)
 list(APPEND test_calc_xgui_flow_PRIVATE_INCLUDE_DIRECTORIES
     "${CSSENG_DIR}/include"
     "${CSSENG_DIR}"
+    "${CSSEng_DERIVED_SOURCES_DIR}"
 )
 
 list(APPEND test_calc_xgui_flow_SYSTEM_INCLUDE_DIRECTORIES
@@ -423,5 +424,22 @@ set(test_calc_xgui_flow_LIBRARIES
 PURC_EXECUTABLE(test_calc_xgui_flow)
 PURC_COMPUTE_SOURCES(test_calc_xgui_flow)
 
-add_test(NAME csseng_transform_access_flow
-    COMMAND test_calc_xgui_flow --transform-only)
+# These executables use assert() as their test oracle. Keep checks enabled in
+# release-like CI configurations that define NDEBUG.
+set(CSSENG_ASSERT_TEST_TARGETS
+    csdetect lexauto number parseauto parse2auto select box_shadow
+    test_box_shadow test_gradient test_css_variable
+    test_background_border_image test_calc_parse test_calc_evaluate
+    test_calc_tree_ops test_calc_cascade test_calc_integration
+    test_calc_performance test_calc_xgui_flow)
+if (MSVC)
+    set(CSSENG_UNDEBUG_OPTION /UNDEBUG)
+else ()
+    set(CSSENG_UNDEBUG_OPTION -UNDEBUG)
+endif ()
+foreach (test_target IN LISTS CSSENG_ASSERT_TEST_TARGETS)
+    target_compile_options(${test_target} PRIVATE ${CSSENG_UNDEBUG_OPTION})
+endforeach ()
+
+add_test(NAME csseng_xgui_calc_flow
+    COMMAND test_calc_xgui_flow)

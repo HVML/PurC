@@ -9,6 +9,8 @@
 
 # PurC
 
+Contributor and agent workflow: [engineering docs](Documents/README.md), [AGENTS.md](AGENTS.md), and [AI-CONTEXT.md](AI-CONTEXT.md).
+
 `PurC` is the prime HVML interpreter for C/C++ language.
 
 **Table of Contents**

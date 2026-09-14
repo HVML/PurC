@@ -112,10 +112,16 @@ css_error css__parse_voice_family(css_language *c,
 		error = css_stylesheet_style_inherit(result, CSS_PROP_VOICE_FAMILY);
 	} else {
 		*ctx = orig_ctx;
+		uint32_t opcode_offset = result->used;
 
 		error = css__comma_list_to_style(c, vector, ctx,
 				voice_family_reserved, voice_family_value,
 				result);
+		if (error != CSS_OK) {
+			*ctx = orig_ctx;
+			return error;
+		}
+		error = css__stylesheet_style_recordOPV(result, opcode_offset);
 		if (error != CSS_OK) {
 			*ctx = orig_ctx;
 			return error;

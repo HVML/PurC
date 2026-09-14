@@ -7,6 +7,18 @@
 #reset
 
 #data
+* { border-image: url(border.png) 10 fill / 2 / 3 round space !important; }
+#errors
+#expected
+| *
+|  border-image-source: url('border.png') !important
+|  border-image-slice: 10 10 10 10 fill !important
+|  border-image-width: 2 2 2 2 !important
+|  border-image-outset: 3 3 3 3 !important
+|  border-image-repeat: round space !important
+#reset
+
+#data
 * { background-origin: border-box; }
 #errors
 #expected

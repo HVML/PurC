@@ -158,7 +158,9 @@ if (CMAKE_COMPILER_IS_GNUCXX AND "${LOWERCASE_CMAKE_HOST_SYSTEM_PROCESSOR}" MATC
 endif ()
 
 if (${CSSEng_LIBRARY_TYPE} MATCHES "SHARED")
-    set_target_properties(CSSEng PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+    # Structured filter access replaces the legacy filter ABI. Keep the
+    # project release version, but give consumers an explicit ABI boundary.
+    set_target_properties(CSSEng PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 1)
     install(TARGETS CSSEng DESTINATION "${LIB_INSTALL_DIR}")
 endif ()
 

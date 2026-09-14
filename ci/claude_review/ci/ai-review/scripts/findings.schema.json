@@ -1,0 +1,60 @@
+{
+  "type": "object",
+  "properties": {
+    "summary_markdown": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "major",
+              "minor",
+              "info"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "bug",
+              "security",
+              "performance",
+              "style",
+              "logic",
+              "other"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "suggestion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "line",
+          "severity",
+          "message",
+          "suggestion"
+        ]
+      }
+    }
+  },
+  "required": [
+    "summary_markdown",
+    "findings"
+  ]
+}

@@ -35,7 +35,79 @@ static inline uint32_t css__arena_hash_style(struct css_computed_style *s)
 	hash ^= s->prop_specificity_count * 0x9e3779b9;
 	hash ^= (s->background_gradients ? s->background_gradients->count : 0)
 			* 0x9e3779b9;
+	const css_computed_filter_list *filters = s->filter_properties;
+	if (filters != NULL) {
+		hash ^= filters->count * 0x27d4eb2d;
+		for (uint32_t i = 0; i < filters->count; i++) {
+			const css_filter_function *item = &filters->items[i];
+			hash ^= ((uint32_t)item->type + i + 1) * 0x85ebca6b;
+			if (item->type == CSS_FILTER_FUNCTION_URL &&
+					item->data.url != NULL) {
+				hash ^= lwc_string_hash_value(item->data.url);
+			} else if (item->type == CSS_FILTER_FUNCTION_DROP_SHADOW) {
+				const css_filter_drop_shadow *shadow = &item->data.drop_shadow;
+				hash ^= css__arena_hash((const uint8_t *)&shadow->offset_x,
+						sizeof(shadow->offset_x));
+				hash ^= css__arena_hash((const uint8_t *)&shadow->offset_y,
+						sizeof(shadow->offset_y));
+				hash ^= css__arena_hash((const uint8_t *)&shadow->blur_radius,
+						sizeof(shadow->blur_radius));
+				hash ^= shadow->color;
+				hash ^= shadow->color_is_current_color ? 0x27d4eb2d : 0;
+			} else {
+				hash ^= css__arena_hash((const uint8_t *)&item->data.value,
+						sizeof(item->data.value));
+			}
+		}
+	}
 	return hash;
+}
+
+static bool arena__compare_filter_values(const css_filter_value *a,
+		const css_filter_value *b)
+{
+	return a->value == b->value && a->unit == b->unit;
+}
+
+static bool arena__compare_filters(const css_computed_style *a,
+		const css_computed_style *b)
+{
+	const css_computed_filter_list *fa = a->filter_properties;
+	const css_computed_filter_list *fb = b->filter_properties;
+	/* A missing list represents the computed value filter:none. */
+	if (fa == NULL || fb == NULL)
+		return fa == fb;
+	if (fa->count != fb->count)
+		return false;
+	for (uint32_t i = 0; i < fa->count; i++) {
+		const css_filter_function *ia = &fa->items[i];
+		const css_filter_function *ib = &fb->items[i];
+		if (ia->type != ib->type)
+			return false;
+		if (ia->type == CSS_FILTER_FUNCTION_URL) {
+			bool match = false;
+			if (ia->data.url == NULL || ib->data.url == NULL) {
+				if (ia->data.url != ib->data.url)
+					return false;
+			} else if (lwc_string_isequal(ia->data.url, ib->data.url,
+					&match) != lwc_error_ok || !match) {
+				return false;
+			}
+		} else if (ia->type == CSS_FILTER_FUNCTION_DROP_SHADOW) {
+			const css_filter_drop_shadow *da = &ia->data.drop_shadow;
+			const css_filter_drop_shadow *db = &ib->data.drop_shadow;
+			if (!arena__compare_filter_values(&da->offset_x, &db->offset_x) ||
+					!arena__compare_filter_values(&da->offset_y, &db->offset_y) ||
+					!arena__compare_filter_values(&da->blur_radius,
+							&db->blur_radius) || da->color != db->color ||
+					da->color_is_current_color != db->color_is_current_color)
+				return false;
+		} else if (!arena__compare_filter_values(&ia->data.value,
+				&ib->data.value)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 
@@ -365,6 +437,10 @@ bool css__arena_style_is_equal(
 				return false;
 			}
 		}
+	}
+
+	if (!arena__compare_filters(a, b)) {
+		return false;
 	}
 
 	/* Compare background gradients */

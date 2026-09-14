@@ -550,7 +550,10 @@ css_error css__parse_grid(css_language *c,
 		bool first = true;
 		bool have_row_size = false;
 		bool saw_row_size = false;
-#define GRID_AREAS_FIRST_APPEND(CSSVAL) css__stylesheet_style_append(areas_style, first?buildOPV(CSS_PROP_GRID_TEMPLATE_AREAS, 0, CSSVAL):CSSVAL)
+#define GRID_AREAS_FIRST_APPEND(CSSVAL) (first ? \
+		css__stylesheet_style_appendOPV(areas_style, \
+				CSS_PROP_GRID_TEMPLATE_AREAS, 0, (CSSVAL)) : \
+		css__stylesheet_style_append(areas_style, (CSSVAL)))
 
 		while ((token = parserutils_vector_peek(vector, *ctx)) != NULL &&
 				token->type == CSS_TOKEN_STRING) {
@@ -659,7 +662,7 @@ css_error css__parse_grid(css_language *c,
 		if (error != CSS_OK) goto cleanup;
 
 		token = parserutils_vector_peek(vector, *ctx);
-		if (token != NULL) {
+		if (token != NULL && !css__parse_is_important_boundary(token)) {
 			error = css__parse_grid_auto_track_size(c, vector, ctx,
 					CSS_PROP_GRID_AUTO_COLUMNS, GRID_AUTO_COLUMNS_SET, GRID_AUTO_COLUMNS_AUTO,
 					auto_cols_style);

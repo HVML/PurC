@@ -31,6 +31,7 @@ PROPERTY_FUNCS(background_attachment);
 PROPERTY_FUNCS(background_color);
 PROPERTY_FUNCS(background_image);
 void css__computed_background_gradients_destroy(css_computed_style *style);
+void css__computed_filter_properties_destroy(css_computed_style *style);
 PROPERTY_FUNCS(background_position);
 PROPERTY_FUNCS(background_repeat);
 PROPERTY_FUNCS(border_collapse);

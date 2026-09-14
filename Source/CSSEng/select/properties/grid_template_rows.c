@@ -17,7 +17,7 @@
 css_error css__cascade_grid_template_rows(uint32_t opv, css_style *style,
         css_select_state *state)
 {
-    uint16_t value = CSS_GRID_TEMPLATE_ROWS_AUTO;
+    uint16_t value = CSS_GRID_TEMPLATE_ROWS_INHERIT;
     css_fixed* values = NULL;
     css_unit* units = NULL;
     int32_t n_values = 0;
@@ -120,6 +120,10 @@ css_error css__compose_grid_template_rows(const css_computed_style *parent,
     css_unit* units = NULL;
 
     uint8_t type = get_grid_template_rows(child, &size, &values, &units);
+    if (css__computed_array_get_failed(type, CSS_GRID_TEMPLATE_ROWS_SET,
+            size, values, units)) {
+        return CSS_NOMEM;
+    }
     if (type == CSS_GRID_TEMPLATE_ROWS_INHERIT) {
         if (values != NULL)
         {
@@ -130,6 +134,10 @@ css_error css__compose_grid_template_rows(const css_computed_style *parent,
             free(units);
         }
         type = get_grid_template_rows(parent, &size, &values, &units);
+        if (css__computed_array_get_failed(type, CSS_GRID_TEMPLATE_ROWS_SET,
+                size, values, units)) {
+            return CSS_NOMEM;
+        }
     }
 
     error = set_grid_template_rows(result, type, size, values, units);

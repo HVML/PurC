@@ -52,7 +52,8 @@ static css_error css__parse_box_shadow_layer(css_language *c,
         consumeWhitespace(vector, ctx);
 
         token = parserutils_vector_peek(vector, *ctx);
-        if (token == NULL || tokenIsChar(token, ',')) {
+        if (token == NULL || tokenIsChar(token, ',') ||
+                css__parse_is_important_boundary(token)) {
             break;
         }
 

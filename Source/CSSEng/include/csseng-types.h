@@ -120,6 +120,7 @@ typedef enum css_unit {
 	CSS_UNIT_DPPX               = 0x1f,
 	CSS_UNIT_FR                 = 0x20,
 	CSS_UNIT_CALC               = 0x21, /* calc() / min() / max() / clamp() */
+	CSS_UNIT_NUMBER             = 0x23, /* Unitless scalar number */
 } css_unit;
 
 typedef struct css_media_ratio {
@@ -440,6 +441,54 @@ typedef struct css_computed_gradient_list {
 	uint32_t count;
 	css_gradient gradients[];
 } css_computed_gradient_list;
+
+typedef enum css_filter_function_type {
+	CSS_FILTER_FUNCTION_BLUR,
+	CSS_FILTER_FUNCTION_BRIGHTNESS,
+	CSS_FILTER_FUNCTION_CONTRAST,
+	CSS_FILTER_FUNCTION_GRAYSCALE,
+	CSS_FILTER_FUNCTION_HUE_ROTATE,
+	CSS_FILTER_FUNCTION_INVERT,
+	CSS_FILTER_FUNCTION_OPACITY,
+	CSS_FILTER_FUNCTION_SATURATE,
+	CSS_FILTER_FUNCTION_SEPIA,
+	CSS_FILTER_FUNCTION_DROP_SHADOW,
+	CSS_FILTER_FUNCTION_URL
+} css_filter_function_type;
+
+/** Maximum number of functions accepted in one filter declaration. */
+#define CSS_FILTER_MAX_FUNCTIONS 64
+
+typedef struct css_filter_value {
+	/* CSS_UNIT_CALC stores an index into the owning style's calc arena;
+	 * all other units store a css_fixed scalar. */
+	css_fixed value;
+	css_unit unit;
+} css_filter_value;
+
+typedef struct css_filter_drop_shadow {
+	/* Each length may contain a normal scalar/unit pair or a CALC arena
+	 * index. When color_is_current_color is true, color is not used. */
+	css_filter_value offset_x;
+	css_filter_value offset_y;
+	css_filter_value blur_radius;
+	css_color color;
+	bool color_is_current_color;
+} css_filter_drop_shadow;
+
+typedef struct css_filter_function {
+	css_filter_function_type type;
+	union {
+		css_filter_value value;
+		css_filter_drop_shadow drop_shadow;
+		lwc_string *url;
+	} data;
+} css_filter_function;
+
+typedef struct css_computed_filter_list {
+	uint32_t count;
+	css_filter_function items[];
+} css_computed_filter_list;
 
 /* CSS3: @keyframes */
 typedef struct css_keyframe_selector {

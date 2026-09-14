@@ -614,11 +614,25 @@ uint8_t css_computed_grid_row_end(
 		const css_computed_style *style,
 		css_fixed *length, css_unit *unit);
 
+/**
+ * Return a copy of the computed grid column track list.
+ *
+ * For a positive count the caller owns and must free both returned arrays.
+ * A SET result always has a positive count. On allocation failure the stored
+ * type may still be returned, but the arrays are NULL and count is zero.
+ */
 uint8_t css_computed_grid_template_columns(
 		const css_computed_style *style,
         int32_t* n_values,
 		css_fixed** values, css_unit** units);
 
+/**
+ * Return a copy of the computed grid row track list.
+ *
+ * For a positive count the caller owns and must free both returned arrays.
+ * A SET result always has a positive count. On allocation failure the stored
+ * type may still be returned, but the arrays are NULL and count is zero.
+ */
 uint8_t css_computed_grid_template_rows(
 		const css_computed_style *style,
         int32_t* n_values,
@@ -844,9 +858,30 @@ uint8_t css_computed_fill_opacity(
 uint8_t css_computed_fill_rule(
         const css_computed_style *style);
 
-uint8_t css_computed_filter(
-        const css_computed_style *style,
-        lwc_string **string);
+/**
+ * Return the computed filter function list owned by style.
+ *
+ * The returned list is read-only and remains valid only while style remains
+ * alive and unchanged. On a fully composed style, NULL represents `none`.
+ * Use css_computed_filter_type() when inspecting an intermediate cascade
+ * style where an unresolved `inherit` must be distinguished from `none`.
+ * Scalar functions store unitless numbers unchanged with CSS_UNIT_NUMBER.
+ * Percentages retain their CSS numeric
+ * value, so 80% is stored as FIX(80) and consumers divide by 100. A value
+ * with CSS_UNIT_CALC instead contains an index for
+ * css_computed_style_get_calc(style, index).
+ * Calc expressions are evaluated at used-value time; consumers must then
+ * clamp scalar filter results to the function's documented range.
+ * Omitted blur() and hue-rotate() arguments default to zero; other scalar
+ * filter function arguments default to the unitless number one.
+ * Drop-shadow length fields follow the same rule. Its omitted color defaults
+ * to currentColor; when color_is_current_color is true, ignore color and use
+ * the computed current color at used-value time.
+ */
+const css_computed_filter_list *css_computed_filters(
+        const css_computed_style *style);
+/** Return CSS_FILTER_INHERIT when style is NULL. */
+uint8_t css_computed_filter_type(const css_computed_style *style);
 
 uint8_t css_computed_flood_color(
         const css_computed_style *style,
@@ -898,6 +933,13 @@ uint8_t css_computed_stroke_opacity(
         const css_computed_style *style,
         css_fixed *length);
 
+/**
+ * Return a copy of the computed stroke dash array.
+ *
+ * When the returned size is positive, the caller owns both arrays written to
+ * values and units and must free them. Empty or allocation-failure results
+ * set both pointers to NULL and the size to zero.
+ */
 uint8_t css_computed_stroke_dasharray(
 		const css_computed_style *style,
         int32_t* n_values,

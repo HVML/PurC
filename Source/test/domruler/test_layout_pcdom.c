@@ -104,6 +104,32 @@ void print_layout_result(struct DOMRulerCtxt *ctxt, pcdom_element_t *elem)
 
 }
 
+static pcdom_element_t *find_element_by_id(pcdom_element_t *elem,
+        const char *wanted)
+{
+    if (elem->node.type == PCDOM_NODE_TYPE_ELEMENT) {
+        size_t length = 0;
+        const unsigned char *id = pcdom_element_get_attribute(elem,
+                (const unsigned char *)"id", 2, &length);
+        if (id != NULL && strlen(wanted) == length &&
+                memcmp(id, wanted, length) == 0) {
+            return elem;
+        }
+    }
+    pcdom_node_t *child = elem->node.first_child;
+    while (child != NULL) {
+        if (child->type == PCDOM_NODE_TYPE_ELEMENT) {
+            pcdom_element_t *found = find_element_by_id(
+                    (pcdom_element_t *)child, wanted);
+            if (found != NULL) {
+                return found;
+            }
+        }
+        child = child->next;
+    }
+    return NULL;
+}
+
 int main(int argc, char **argv)
 {
     purc_instance_extra_info info = {};
@@ -120,6 +146,8 @@ int main(int argc, char **argv)
                 <div id=\"description\"></div>\n\
                 <div id=\"page\"> \n\
                 </div> \n\
+                <div id=\"grid-auto\"><div id=\"grid-auto-child\"></div></div>\n\
+                <div id=\"grid-explicit\"><div></div></div>\n\
                 <div id=\"indicator\"></div>\n\
            </div> \
         ";
@@ -133,6 +161,9 @@ int main(int argc, char **argv)
         "#root { display: block; height:100%} \n"
         "#title { position: relative; left:20%; width: 100%; height: 10%; color: #123; } \n"
         "#page { position: relative; width: 100%; height: 80%; color: #125; } \n"
+        "#grid-auto { display: grid; width: 100px; height: 100px; } \n"
+        "#grid-explicit { display: grid; width: 100px; height: 100px; "
+        "grid-template-rows: 50px 50px; grid-template-columns: 50px 50px; } \n"
         "#indicator { position: relative; width: 100%; height: 10%; color: #126; } \n"
         "#description { position: relative; width: 100%; height: 0%; color: #124; } \n";
 
@@ -162,6 +193,18 @@ int main(int argc, char **argv)
     pcdom_element_t *root = document->element;
     fprintf(stderr, "####################################### layout ###########################\n");
     ret = domruler_layout_pcdom_elements(ctxt, root);
+    if (ret != DOMRULER_OK) {
+        fprintf(stderr, "layout failed: %d\n", ret);
+        return 1;
+    }
+    pcdom_element_t *grid_auto_child = find_element_by_id(root,
+            "grid-auto-child");
+    const HLBox *grid_auto_child_box = grid_auto_child == NULL ? NULL :
+            domruler_get_node_bounding_box(ctxt, grid_auto_child);
+    if (grid_auto_child_box == NULL || grid_auto_child_box->w == HL_UNKNOWN) {
+        fprintf(stderr, "implicit grid child was not laid out\n");
+        return 1;
+    }
 
     print_layout_result(ctxt, root);
 
@@ -172,4 +215,3 @@ int main(int argc, char **argv)
 
     return 0;
 }
-

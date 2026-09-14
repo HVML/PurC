@@ -51,6 +51,37 @@ css__cascade_destroy_old_calc(css_computed_style *computed,
 	}
 }
 
+css_error css__copy_computed_calc(const css_computed_style *source,
+		css_computed_style *destination, uint32_t source_index,
+		uint32_t *destination_index)
+{
+	if (source == NULL || destination == NULL || destination_index == NULL ||
+			source->calc_expressions == NULL ||
+			source_index >= source->calc_expression_count ||
+			source->calc_expressions[source_index] == NULL) {
+		return CSS_INVALID;
+	}
+
+	/* Each structured property owns its copied slot. Do not reuse an equal
+	 * slot: existing overwrite paths destroy slots without reference counts. */
+	css_calc_node *copy = css__calc_deep_copy(
+			source->calc_expressions[source_index]);
+	if (copy == NULL)
+		return CSS_NOMEM;
+	uint32_t slot = destination->calc_expression_count;
+	css_calc_node **items = realloc(destination->calc_expressions,
+			(slot + 1) * sizeof(*items));
+	if (items == NULL) {
+		css__calc_destroy(copy);
+		return CSS_NOMEM;
+	}
+	destination->calc_expressions = items;
+	destination->calc_expressions[slot] = copy;
+	destination->calc_expression_count++;
+	*destination_index = slot;
+	return CSS_OK;
+}
+
 /* Useful helpers */
 
 css_unit css__to_css_unit(uint32_t u)
@@ -79,6 +110,7 @@ css_unit css__to_css_unit(uint32_t u)
 	case UNIT_Q: return CSS_UNIT_Q;
 	case UNIT_FR: return CSS_UNIT_FR;
 	case UNIT_CALC: return CSS_UNIT_CALC;
+	case UNIT_NUMBER: return CSS_UNIT_NUMBER;
 	case UNIT_PCT: return CSS_UNIT_PCT;
 	case UNIT_DEG: return CSS_UNIT_DEG;
 	case UNIT_GRAD: return CSS_UNIT_GRAD;

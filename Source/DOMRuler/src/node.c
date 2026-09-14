@@ -317,6 +317,9 @@ HLGridItem *hl_grid_item_create(HLLayoutNode *node)
     css_unit unit = CSS_UNIT_PX;
 
     HLGridItem *item = calloc(1, sizeof(HLGridItem));
+    if (item == NULL) {
+        return NULL;
+    }
 
     int8_t type = css_computed_grid_column_start(node->computed_style,
             &value, &unit);
@@ -374,16 +377,26 @@ HLGridTemplate *hl_grid_template_create(const struct DOMRulerCtxt *ctx,
     ret = css_computed_grid_template_rows(node->computed_style,
             &row_size, &row_values, &row_units);
     if (ret != CSS_GRID_TEMPLATE_ROWS_SET) {
+        free(row_values);
+        free(row_units);
         return NULL;
     }
 
     ret = css_computed_grid_template_columns(node->computed_style,
             &column_size, &column_values, &column_units);
-    if (ret != CSS_GRID_TEMPLATE_COLUMNS_SET) {
+    if (ret != CSS_GRID_TEMPLATE_COLUMNS_SET || row_size <= 0 ||
+            column_size <= 0) {
+        free(row_values);
+        free(row_units);
+        free(column_values);
+        free(column_units);
         return NULL;
     }
 
     HLGridTemplate *gt = (HLGridTemplate*)calloc(1, sizeof(HLGridTemplate));
+    if (gt == NULL) {
+        goto failed;
+    }
     gt->x = node->box_values.x;
     gt->y = node->box_values.y;
     gt->w = node->box_values.w;
@@ -392,12 +405,17 @@ HLGridTemplate *hl_grid_template_create(const struct DOMRulerCtxt *ctx,
     gt->n_row = row_size;
     gt->n_column = column_size;
     gt->mask = (uint8_t**)calloc(gt->n_row, sizeof(uint8_t*));
-    for (int i = 0; i < gt->n_row; i++) {
-        gt->mask[i] = (uint8_t*)calloc(gt->n_column, sizeof(uint8_t));
-    }
-
     gt->rows = (int32_t*)malloc(gt->n_row * sizeof(int32_t));
     gt->columns = (int32_t*)malloc(gt->n_column * sizeof(int32_t));
+    if (gt->mask == NULL || gt->rows == NULL || gt->columns == NULL) {
+        goto failed;
+    }
+    for (int i = 0; i < gt->n_row; i++) {
+        gt->mask[i] = (uint8_t*)calloc(gt->n_column, sizeof(uint8_t));
+        if (gt->mask[i] == NULL) {
+            goto failed;
+        }
+    }
 
     for (int i = 0; i < row_size; i++) {
         if (row_units[i] == CSS_UNIT_PCT) {
@@ -424,6 +442,14 @@ HLGridTemplate *hl_grid_template_create(const struct DOMRulerCtxt *ctx,
     free(column_units);
 
     return gt;
+
+failed:
+    hl_grid_template_destroy(gt);
+    free(row_values);
+    free(row_units);
+    free(column_values);
+    free(column_units);
+    return NULL;
 }
 
 void hl_grid_template_destroy(HLGridTemplate *p)

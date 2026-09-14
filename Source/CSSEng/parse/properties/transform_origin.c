@@ -48,10 +48,12 @@ css_error css__parse_transform_origin_impl(css_language *c,
         goto bad;
     consumeWhitespace(vector, ctx);
     t = parserutils_vector_peek(vector, *ctx);
-    if (t != NULL && origin_value(c, vector, ctx, result,
+    if (t != NULL && !css__parse_is_important_boundary(t) &&
+            origin_value(c, vector, ctx, result,
             &b, &bu, &ba) != CSS_OK) goto bad;
     consumeWhitespace(vector, ctx);
-    if (parserutils_vector_peek(vector, *ctx) != NULL) goto bad;
+    t = parserutils_vector_peek(vector, *ctx);
+    if (t != NULL && !css__parse_is_important_boundary(t)) goto bad;
 
     if (aa == 1) { y = a; yu = au; x = b; xu = bu; }
     else { x = a; xu = au; y = b; yu = bu; }

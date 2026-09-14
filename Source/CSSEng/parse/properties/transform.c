@@ -98,7 +98,8 @@ css_error css__parse_transform_impl(css_language *c,
 	if (t && t->type == CSS_TOKEN_IDENT && tr_name(t, "none")) {
 		parserutils_vector_iterate(vector, ctx);
 		consumeWhitespace(vector, ctx);
-		if (parserutils_vector_peek(vector, *ctx)) goto bad;
+		t = parserutils_vector_peek(vector, *ctx);
+		if (t != NULL && !css__parse_is_important_boundary(t)) goto bad;
 		return css__stylesheet_style_appendOPV(result, CSS_PROP_TRANSFORM, 0,
 				TRANSFORM_NONE);
 	}
@@ -110,8 +111,9 @@ css_error css__parse_transform_impl(css_language *c,
 		css_fixed values[6] = { 0 };
 		uint32_t units[6] = { 0 };
 		consumeWhitespace(vector, ctx);
-		t = parserutils_vector_iterate(vector, ctx);
-		if (!t) break;
+		t = parserutils_vector_peek(vector, *ctx);
+		if (t == NULL || css__parse_is_important_boundary(t)) break;
+		parserutils_vector_iterate(vector, ctx);
 		if (t->type != CSS_TOKEN_FUNCTION) goto bad;
 		if (tr_name(t,"matrix")) { type=CSS_TRANSFORM_FUNCTION_MATRIX; min_args=max_args=6; scalar=true; }
 		else if (tr_name(t,"translate")) { type=CSS_TRANSFORM_FUNCTION_TRANSLATE; min_args=1; max_args=2; }

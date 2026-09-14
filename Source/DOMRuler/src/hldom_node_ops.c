@@ -224,11 +224,11 @@ domruler_element_node_get_used_svg_value(struct DOMRulerCtxt *ctxt,
     // fill-rule
     svg->fill_rule = css_computed_fill_rule(style);
     // filter
-    lwc_string *filter = NULL;
-    css_computed_filter(style, &filter);
-    if (filter) {
-        svg->filter = strdup(lwc_string_data(filter));
-        lwc_string_unref(filter);
+    const css_computed_filter_list *filters = css_computed_filters(style);
+    if (filters != NULL && filters->count == 1 &&
+            filters->items[0].type == CSS_FILTER_FUNCTION_URL &&
+            filters->items[0].data.url != NULL) {
+        svg->filter = strdup(lwc_string_data(filters->items[0].data.url));
     }
 
     // flood-color
@@ -345,10 +345,16 @@ domruler_element_node_get_used_svg_value(struct DOMRulerCtxt *ctxt,
     if (svg->stroke_dasharray_count > 0) {
         svg->stroke_dasharray = (hl_real_t*)calloc(svg->stroke_dasharray_count,
                 sizeof(hl_real_t));
-        for (size_t i=0; i < svg->stroke_dasharray_count; i++) {
-            svg->stroke_dasharray[i] = FIXTOFLT(dasharray_values[i]);
+        if (svg->stroke_dasharray == NULL) {
+            svg->stroke_dasharray_count = 0;
+        } else {
+            for (size_t i=0; i < svg->stroke_dasharray_count; i++) {
+                svg->stroke_dasharray[i] = FIXTOFLT(dasharray_values[i]);
+            }
         }
     }
+    free(dasharray_values);
+    free(dasharray_units);
     // stroke-dashoffset
     css_fixed stroke_dashoffset_length;
     css_unit stroke_dashoffset_unit;
@@ -918,4 +924,3 @@ DOMRulerNodeOp *hldom_node_get_op()
 }
 
 // End HLDomElelementNode op
-
