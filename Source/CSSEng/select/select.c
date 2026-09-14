@@ -3229,6 +3229,8 @@ css_error cascade_style(const css_style *style, css_select_state *state)
 		advance_bytecode(&s, sizeof(opv));
 
 		op = getOpcode(opv);
+		if (op >= CSS_N_PROPERTIES)
+			return CSS_INVALID;
 
 		error = prop_dispatch[op].cascade(opv, &s, state);
 		if (error != CSS_OK)

@@ -11,6 +11,7 @@
 
 #include "bytecode/bytecode.h"
 #include "bytecode/opcodes.h"
+#include "parse/language.h"
 #include "select/propset.h"
 #include "select/propget.h"
 #include "utils/utils.h"
@@ -375,6 +376,56 @@ css_error css__initial_background_image(css_select_state *state)
 /* Compose                                                            */
 /* ------------------------------------------------------------------ */
 
+static css_error compose_copy_gradient_calc(const css_computed_style *src,
+        css_computed_style *result, css_fixed *value, uint32_t *unit)
+{
+    if (*unit != CSS_UNIT_CALC)
+        return CSS_OK;
+    uint32_t old = (uint32_t)*value;
+    if (old >= src->calc_expression_count ||
+            src->calc_expressions[old] == NULL) {
+        *value = 0;
+        *unit = CSS_UNIT_PX;
+        return CSS_OK;
+    }
+    uint32_t slot;
+    css_error error = css__copy_computed_calc(src, result, old, &slot);
+    if (error != CSS_OK)
+        return error;
+    *value = (css_fixed)slot;
+    return CSS_OK;
+}
+
+static css_error compose_remap_gradient_calc(const css_computed_style *src,
+        css_computed_style *result, css_gradient *g,
+        css_gradient_stop *stops, uint32_t num_stops)
+{
+    css_error error = CSS_OK;
+#define COPY_GRADIENT_CALC(v, u) do { \
+    error = compose_copy_gradient_calc(src, result, &(v), &(u)); \
+    if (error != CSS_OK) return error; \
+} while (0)
+    if (g->type == CSS_GRADIENT_TYPE_LINEAR) {
+        COPY_GRADIENT_CALC(g->linear.angle, g->linear.angle_unit);
+    } else if (g->type == CSS_GRADIENT_TYPE_RADIAL) {
+        COPY_GRADIENT_CALC(g->radial.pos_x, g->radial.pos_x_unit);
+        COPY_GRADIENT_CALC(g->radial.pos_y, g->radial.pos_y_unit);
+        COPY_GRADIENT_CALC(g->radial.size_x, g->radial.size_x_unit);
+        COPY_GRADIENT_CALC(g->radial.size_y, g->radial.size_y_unit);
+    } else if (g->type == CSS_GRADIENT_TYPE_CONIC) {
+        COPY_GRADIENT_CALC(g->conic.angle, g->conic.angle_unit);
+        COPY_GRADIENT_CALC(g->conic.pos_x, g->conic.pos_x_unit);
+        COPY_GRADIENT_CALC(g->conic.pos_y, g->conic.pos_y_unit);
+    }
+    for (uint32_t i = 0; i < num_stops; i++) {
+        COPY_GRADIENT_CALC(stops[i].position, stops[i].unit);
+        COPY_GRADIENT_CALC(stops[i].second_position, stops[i].second_unit);
+        COPY_GRADIENT_CALC(stops[i].hint, stops[i].hint_unit);
+    }
+#undef COPY_GRADIENT_CALC
+    return CSS_OK;
+}
+
 /* Deep-copy gradient array from src to result. */
 static css_error compose_copy_gradients(const css_computed_style *src,
         css_computed_style *result)
@@ -448,6 +499,18 @@ static css_error compose_copy_gradients(const css_computed_style *src,
             case CSS_GRADIENT_TYPE_CONIC:
                 g->conic.stops = stops_copy; break;
             default: break;
+            }
+            css_error error = compose_remap_gradient_calc(src, result, g,
+                    stops_copy, num_stops);
+            if (error != CSS_OK) {
+                for (uint32_t j = 0; j <= i; j++) {
+                    css_gradient *old = &copy->gradients[j];
+                    if (old->type == CSS_GRADIENT_TYPE_LINEAR) free(old->linear.stops);
+                    else if (old->type == CSS_GRADIENT_TYPE_RADIAL) free(old->radial.stops);
+                    else if (old->type == CSS_GRADIENT_TYPE_CONIC) free(old->conic.stops);
+                }
+                free(copy);
+                return error;
             }
         } else {
             /* Ensure stops pointer is NULL when count is 0 */

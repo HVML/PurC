@@ -567,6 +567,8 @@ class CSSGroup:
                 t.append('uint32_t calc_expression_count;')
                 # Background gradients
                 t.append('css_computed_gradient_list *background_gradients;')
+                # CSS filter/backdrop-filter optional payload
+                t.append('css_computed_filter_list *filter_properties;')
                 t.append()
 
 

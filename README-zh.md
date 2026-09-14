@@ -9,6 +9,8 @@
 
 # PurC
 
+开发与智能体协作：[工程文档](Documents/README.md)、[工作约定](AGENTS.md)与[项目上下文](AI-CONTEXT.md)。
+
 `PurC` 是首个针对 C/C++ 语言的 HVML 解释器。
 
 **目录**

@@ -102,10 +102,14 @@ css_error css__stylesheet_string_add(css_stylesheet *sheet, lwc_string *string, 
 css_error css__stylesheet_string_get(css_stylesheet *sheet,
 		uint32_t string_number, lwc_string **string)
 {
+	if (sheet == NULL || string == NULL || string_number == 0) {
+		return CSS_BADPARM;
+	}
+
 	/* External string numbers = index into vector + 1 */
 	string_number--;
 
-	if (string_number > sheet->string_vector_c) {
+	if (string_number >= sheet->string_vector_c) {
 		return CSS_BADPARM;
 	}
 
@@ -670,6 +674,9 @@ css_error css__stylesheet_style_create(css_stylesheet *sheet, css_style **style)
 	s->allocated = CSS_STYLE_DEFAULT_SIZE;
 	s->used = 0;
 	s->sheet = sheet;
+	s->opv_offsets = NULL;
+	s->opv_count = 0;
+	s->opv_allocated = 0;
 
 	*style = s;
 
@@ -697,6 +704,21 @@ css_error css__stylesheet_merge_style(css_style *target, css_style *style)
 
 		target->bytecode = newcode;
 		target->allocated = newcode_len;
+	}
+
+	uint32_t base = target->used;
+	if (style->opv_count != 0) {
+		uint32_t needed = target->opv_count + style->opv_count;
+		uint32_t *offsets = realloc(target->opv_offsets,
+				needed * sizeof(*offsets));
+		if (offsets == NULL)
+			return CSS_NOMEM;
+		target->opv_offsets = offsets;
+		target->opv_allocated = needed;
+		for (uint32_t i = 0; i < style->opv_count; i++)
+			target->opv_offsets[target->opv_count + i] =
+					base + style->opv_offsets[i];
+		target->opv_count = needed;
 	}
 
 	memcpy(target->bytecode + target->used, style->bytecode,
@@ -751,6 +773,37 @@ css_error css__stylesheet_style_append(css_style *style, css_code_t css_code)
 	return CSS_OK;
 }
 
+css_error css__stylesheet_style_appendOPV(css_style *style,
+		opcode_t opcode, uint8_t flags, uint16_t value)
+{
+	if (style == NULL)
+		return CSS_BADPARM;
+	uint32_t offset = style->used;
+	css_error error = css__stylesheet_style_append(style,
+			buildOPV(opcode, flags, value));
+	if (error != CSS_OK)
+		return error;
+	return css__stylesheet_style_recordOPV(style, offset);
+}
+
+css_error css__stylesheet_style_recordOPV(css_style *style, uint32_t offset)
+{
+	if (style == NULL || offset >= style->used)
+		return CSS_BADPARM;
+	if (style->opv_count == style->opv_allocated) {
+		uint32_t allocated = style->opv_allocated == 0 ? 4 :
+				style->opv_allocated * 2;
+		uint32_t *offsets = realloc(style->opv_offsets,
+				allocated * sizeof(*offsets));
+		if (offsets == NULL)
+			return CSS_NOMEM;
+		style->opv_offsets = offsets;
+		style->opv_allocated = allocated;
+	}
+	style->opv_offsets[style->opv_count++] = offset;
+	return CSS_OK;
+}
+
 /**
  * Destroy a style
  *
@@ -770,13 +823,17 @@ css_error css__stylesheet_style_destroy(css_style *style)
 	if (sheet->cached_style == NULL) {
 		sheet->cached_style = style;
 		style->used = 0;
+		style->opv_count = 0;
 	} else if (sheet->cached_style->allocated < style->allocated) {
 		free(sheet->cached_style->bytecode);
+		free(sheet->cached_style->opv_offsets);
 		free(sheet->cached_style);
 		sheet->cached_style = style;
 		style->used = 0;
+		style->opv_count = 0;
 	} else {
 		free(style->bytecode);
+		free(style->opv_offsets);
 		free(style);
 	}
 
@@ -1382,6 +1439,13 @@ css_error css__stylesheet_rule_append_style(css_stylesheet *sheet,
 		((css_rule_selector *) rule)->style = current_style;
 	else
 		((css_rule_page *) rule)->style = current_style;
+
+	/* OPV offsets are needed only while parsing a declaration and applying
+	 * !important. Rule bytecode is never passed to that operation. */
+	free(current_style->opv_offsets);
+	current_style->opv_offsets = NULL;
+	current_style->opv_count = 0;
+	current_style->opv_allocated = 0;
 
 	return CSS_OK;
 }

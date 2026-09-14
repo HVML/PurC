@@ -32,6 +32,9 @@ typedef struct css_style {
 	uint32_t used;		      /**< number of code entries used */
 	uint32_t allocated;	      /**< number of allocated code entries */
 	struct css_stylesheet *sheet; /**< containing sheet */
+	uint32_t *opv_offsets;       /**< bytecode offsets of real OPV words */
+	uint32_t opv_count;
+	uint32_t opv_allocated;
 } css_style;
 
 typedef struct css_custom_property_decl {
@@ -270,6 +273,9 @@ struct css_stylesheet {
 css_error css__stylesheet_style_create(css_stylesheet *sheet,
 		css_style **style);
 css_error css__stylesheet_style_append(css_style *style, css_code_t code);
+css_error css__stylesheet_style_appendOPV(css_style *style,
+		opcode_t opcode, uint8_t flags, uint16_t value);
+css_error css__stylesheet_style_recordOPV(css_style *style, uint32_t offset);
 css_error css__stylesheet_style_vappend(css_style *style, uint32_t style_count,
 		...);
 css_error css__stylesheet_style_destroy(css_style *style);
@@ -277,19 +283,11 @@ css_error css__stylesheet_merge_style(css_style *target, css_style *style);
 css_fixed css__stylesheet_style_store_calc(css_style *style, css_calc_node *calc);
 
 /** Helper function to avoid distinct buildOPV call */
-static inline css_error css__stylesheet_style_appendOPV(css_style *style,
-		opcode_t opcode, uint8_t flags, uint16_t value)
-{
-	return css__stylesheet_style_append(style,
-			buildOPV(opcode, flags, value));
-}
-
 /** Helper function to set inherit flag */
 static inline css_error css_stylesheet_style_inherit(css_style *style,
 		opcode_t opcode)
 {
-	return css__stylesheet_style_append(style,
-			buildOPV(opcode, FLAG_INHERIT, 0));
+	return css__stylesheet_style_appendOPV(style, opcode, FLAG_INHERIT, 0);
 }
 
 css_error css__stylesheet_selector_create(css_stylesheet *sheet,

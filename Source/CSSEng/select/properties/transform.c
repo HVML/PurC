@@ -2,29 +2,17 @@
 #include <string.h>
 #include "bytecode/bytecode.h"
 #include "bytecode/opcodes.h"
+#include "parse/language.h"
 #include "select/propset.h"
 #include "select/propget.h"
 #include "utils/utils.h"
 #include "select/properties/properties.h"
 #include "select/properties/helpers.h"
 
-css_calc_node *css__calc_deep_copy(css_calc_node *expr);
-
-static uint32_t copy_calc_to_style(const css_computed_style *src,
-		css_computed_style *dst, uint32_t old)
+static css_error copy_calc_to_style(const css_computed_style *src,
+		css_computed_style *dst, uint32_t old, uint32_t *slot)
 {
-	if (!src->calc_expressions || old >= src->calc_expression_count ||
-			!src->calc_expressions[old]) return UINT32_MAX;
-	css_calc_node *copy = css__calc_deep_copy(src->calc_expressions[old]);
-	if (!copy) return UINT32_MAX;
-	uint32_t slot = dst->calc_expression_count;
-	css_calc_node **p = realloc(dst->calc_expressions,
-			(slot + 1) * sizeof(*p));
-	if (!p) { css__calc_destroy(copy); return UINT32_MAX; }
-	dst->calc_expressions = p;
-	dst->calc_expressions[slot] = copy;
-	dst->calc_expression_count++;
-	return slot;
+	return css__copy_computed_calc(src, dst, old, slot);
 }
 
 css_error css__cascade_transform(uint32_t opv, css_style *style,
@@ -101,9 +89,15 @@ css_error css__compose_transform(const css_computed_style *parent,
 	memcpy(copy, items, count * sizeof(*copy));
 	for (uint32_t i = 0; i < count; i++) for (uint32_t j = 0;
 			j < copy[i].nargs; j++) if (copy[i].args[j].unit == CSS_UNIT_CALC) {
-		uint32_t slot = copy_calc_to_style(src, result,
-				(uint32_t)copy[i].args[j].value);
-		if (slot == UINT32_MAX) { free(copy); return CSS_NOMEM; }
+		uint32_t slot;
+		css_error error = copy_calc_to_style(src, result,
+				(uint32_t)copy[i].args[j].value, &slot);
+		if (error == CSS_INVALID) {
+			copy[i].args[j].value = 0;
+			copy[i].args[j].unit = CSS_UNIT_PX;
+			continue;
+		}
+		if (error != CSS_OK) { free(copy); return error; }
 		copy[i].args[j].value = (css_fixed)slot;
 	}
 	return set_transform(result, type, count, copy);

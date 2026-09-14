@@ -161,6 +161,9 @@ int hl_solve_grid_child_width_height(struct DOMRulerCtxt* ctx, HLLayoutNode *lay
 int hl_find_grid_child_position(struct DOMRulerCtxt* ctx, HLGridTemplate* grid_template,
         HLLayoutNode *node, HLGridItem* row_column)
 {
+    if (grid_template == NULL || node == NULL || row_column == NULL) {
+        return DOMRULER_INVALID;
+    }
     (void)row_column;
     // no set
     bool found = false;
@@ -206,6 +209,9 @@ int hl_layout_grid_child(struct DOMRulerCtxt *ctx, HLGridTemplate *grid_template
 {
     (void)level;
     HLGridItem *node_row_column = hl_grid_item_create(node);
+    if (grid_template == NULL || node_row_column == NULL) {
+        return DOMRULER_INVALID;
+    }
     hl_find_grid_child_position(ctx, grid_template, node, node_row_column);
     hl_grid_item_destroy(node_row_column);
     return 0;
@@ -239,7 +245,13 @@ void hl_layout_child_with_grid_rc_row_column(struct DOMRulerCtxt *ctx,
         HLLayoutNode *node, void *user_data)
 {
     HLGridTemplate *grid_template = (HLGridTemplate*)user_data;
+    if (grid_template == NULL) {
+        return;
+    }
     HLGridItem *item = hl_get_grid_item(ctx, node);
+    if (item == NULL) {
+        return;
+    }
     int set_row = (item->rc_set & HL_GRID_ITEM_RC_ROW_START) |
         (item->rc_set & HL_GRID_ITEM_RC_ROW_END);
     int set_column = (item->rc_set & HL_GRID_ITEM_RC_COLUMN_START) |
@@ -351,7 +363,13 @@ void hl_layout_child_with_grid_rc_row(struct DOMRulerCtxt *ctx,
         HLLayoutNode *node, void *user_data)
 {
     HLGridTemplate *grid_template = (HLGridTemplate*)user_data;
+    if (grid_template == NULL) {
+        return;
+    }
     HLGridItem *item = hl_get_grid_item(ctx, node);
+    if (item == NULL) {
+        return;
+    }
     int set_row = (item->rc_set & HL_GRID_ITEM_RC_ROW_START) |
         (item->rc_set & HL_GRID_ITEM_RC_ROW_END);
 
@@ -455,7 +473,13 @@ void hl_layout_child_with_grid_rc_auto(struct DOMRulerCtxt *ctx,
         HLLayoutNode *node, void *user_data)
 {
     HLGridTemplate *grid_template = (HLGridTemplate*)user_data;
+    if (grid_template == NULL) {
+        return;
+    }
     HLGridItem *item = hl_get_grid_item(ctx, node);
+    if (item == NULL) {
+        return;
+    }
 
     if (item->layout_done) {
         return;
@@ -578,6 +602,9 @@ int hl_layout_child_node_grid(struct DOMRulerCtxt* ctx, HLLayoutNode *node, int 
 {
     (void)level;
     HLGridTemplate* grid_template = hl_grid_template_create(ctx, node);
+    if (grid_template == NULL) {
+        return DOMRULER_NOT_SUPPORT;
+    }
 
     // layout with grid-row-start/end, grid-column-start/end
     hl_for_each_child(ctx, node, hl_layout_child_with_grid_rc_row_column,

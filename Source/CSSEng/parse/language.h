@@ -146,4 +146,10 @@ static inline bool tokenIsChar(const css_token *token, uint8_t c)
 	return result;
 }
 
+/** Return true at the token which starts a declaration's !important suffix. */
+static inline bool css__parse_is_important_boundary(const css_token *token)
+{
+	return tokenIsChar(token, '!');
+}
+
 #endif

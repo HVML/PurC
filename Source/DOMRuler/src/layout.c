@@ -697,7 +697,15 @@ int hl_layout_node(struct DOMRulerCtxt *ctx, HLLayoutNode *node, int x, int y,
     switch (node->layout_type) {
     case LAYOUT_GRID:
     case LAYOUT_INLINE_GRID:
-        return hl_layout_child_node_grid(ctx, node, level);
+        {
+            int ret = hl_layout_child_node_grid(ctx, node, level);
+            if (ret != DOMRULER_NOT_SUPPORT) {
+                return ret;
+            }
+            /* An unsupported/implicit template falls back to the common
+             * child flow below so its subtree is still laid out. */
+        }
+        break;
 
     default:
         break;
@@ -842,5 +850,4 @@ int hl_layout_do_layout(struct DOMRulerCtxt *ctxt, HLLayoutNode *root)
     hl_css_select_ctx_destroy(select_ctx);
     return ret;
 }
-
 

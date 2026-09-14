@@ -1123,8 +1123,8 @@ enum op_fill_rule {
 };
 
 enum op_filter {
-	FILTER_URI		= 0x0080,
-	FILTER_NONE		= 0x0000
+	FILTER_NONE		= 0x0000,
+	FILTER_LIST		= 0x0080
 };
 
 enum op_flood_color {

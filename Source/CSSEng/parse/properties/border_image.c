@@ -745,7 +745,7 @@ css_error css__parse_border_image(css_language *c,
 
 	consumeWhitespace(vector, ctx);
 	token = parserutils_vector_peek(vector, *ctx);
-	if (token != NULL) {
+	if (token != NULL && !css__parse_is_important_boundary(token)) {
 		error = border_image_parse_repeat_value(c, vector, ctx, &repeat_value);
 		if (error != CSS_OK) {
 			*ctx = orig_ctx;

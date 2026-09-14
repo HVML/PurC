@@ -48,7 +48,7 @@ static css_error parse_corner(css_language *c, const parserutils_vector *vector,
 	if (error != CSS_OK) { *ctx = orig; return error; }
 	consumeWhitespace(vector, ctx);
 	token = parserutils_vector_peek(vector, *ctx);
-	if (token != NULL) {
+	if (token != NULL && !css__parse_is_important_boundary(token)) {
 		error = parse_radius_value(c, vector, ctx, result, &y, &yu);
 		if (error != CSS_OK) { *ctx = orig; return error; }
 	} else { y=x; yu=xu; }
@@ -117,6 +117,7 @@ css_error css__parse_border_radius(css_language *c,
 			token = NULL;
 		}
 	} while ((*ctx != prev_ctx) && (token != NULL) &&
+			!css__parse_is_important_boundary(token) &&
 			!(token->type == CSS_TOKEN_CHAR && tokenIsChar(token, '/')) && count < 4);
 
 	if (count == 0) { *ctx = orig_ctx; return CSS_INVALID; }

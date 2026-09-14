@@ -43,7 +43,10 @@ css_error css__parse_grid_template_areas(css_language *c,
 	} else if (token->type == CSS_TOKEN_STRING) {
 		bool first = true;
 
-#define CSS_FIRST_APPEND(CSSVAL) css__stylesheet_style_append(result, first?buildOPV(CSS_PROP_GRID_TEMPLATE_AREAS, 0, CSSVAL):CSSVAL)
+#define CSS_FIRST_APPEND(CSSVAL) (first ? \
+		css__stylesheet_style_appendOPV(result, \
+				CSS_PROP_GRID_TEMPLATE_AREAS, 0, (CSSVAL)) : \
+		css__stylesheet_style_append(result, (CSSVAL)))
 
 		while ((token != NULL) && (token->type == CSS_TOKEN_STRING)) {
 			uint32_t snumber;
@@ -83,4 +86,3 @@ css_error css__parse_grid_template_areas(css_language *c,
 
 	return error;
 }
-

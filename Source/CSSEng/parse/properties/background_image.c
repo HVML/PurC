@@ -933,7 +933,8 @@ css_error css__parse_background_image_impl(css_language *c,
         uint32_t layer_count = 0;
 
         /* Reserve space for opcode + count (2 words) */
-        error = css__stylesheet_style_append(result, 0);
+        error = css__stylesheet_style_appendOPV(result,
+                CSS_PROP_BACKGROUND_IMAGE, 0, BACKGROUND_IMAGE_NONE);
         if (error != CSS_OK) { *ctx = orig_ctx; return error; }
         uint32_t opcode_pos = result->used - 1;
         error = css__stylesheet_style_append(result, 0);

@@ -1,30 +1,26 @@
 #include <stdlib.h>
 #include "bytecode/bytecode.h"
 #include "bytecode/opcodes.h"
+#include "parse/language.h"
 #include "select/propset.h"
 #include "select/propget.h"
 #include "utils/utils.h"
 #include "select/properties/properties.h"
 #include "select/properties/helpers.h"
 
-css_calc_node *css__calc_deep_copy(css_calc_node *expr);
-
 static css_error origin_copy_calc(const css_computed_style *src,
-        css_computed_style *dst, css_fixed *value, css_unit unit)
+        css_computed_style *dst, css_fixed *value, css_unit *unit)
 {
-    if (unit != CSS_UNIT_CALC) return CSS_OK;
+    if (*unit != CSS_UNIT_CALC) return CSS_OK;
     uint32_t old = (uint32_t)*value;
-    if (!src->calc_expressions || old >= src->calc_expression_count ||
-            !src->calc_expressions[old]) return CSS_INVALID;
-    css_calc_node *copy = css__calc_deep_copy(src->calc_expressions[old]);
-    if (!copy) return CSS_NOMEM;
-    uint32_t slot = dst->calc_expression_count;
-    css_calc_node **p = realloc(dst->calc_expressions,
-            (slot + 1) * sizeof(*p));
-    if (!p) { css__calc_destroy(copy); return CSS_NOMEM; }
-    dst->calc_expressions = p;
-    dst->calc_expressions[slot] = copy;
-    dst->calc_expression_count++;
+    uint32_t slot;
+    css_error error = css__copy_computed_calc(src, dst, old, &slot);
+    if (error == CSS_INVALID) {
+        *value = 0;
+        *unit = CSS_UNIT_PX;
+        return CSS_OK;
+    }
+    if (error != CSS_OK) return error;
     *value = (css_fixed)slot;
     return CSS_OK;
 }
@@ -76,8 +72,8 @@ css_error css__compose_transform_origin(const css_computed_style *parent,
         src = parent;
         type = get_transform_origin(parent,&x,&xu,&y,&yu);
     }
-    css_error e = origin_copy_calc(src,result,&x,xu);
-    if (e == CSS_OK) e = origin_copy_calc(src,result,&y,yu);
+    css_error e = origin_copy_calc(src,result,&x,&xu);
+    if (e == CSS_OK) e = origin_copy_calc(src,result,&y,&yu);
     if (e != CSS_OK) return e;
     return set_transform_origin(result,type,x,xu,y,yu);
 }

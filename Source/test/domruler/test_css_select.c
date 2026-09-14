@@ -32,7 +32,7 @@
 int main(void)
 {
 //  const char data[] = "h1 {text-shadow: 5px 10px 100px red; filter:none; fill: url(#MyHatch); stroke: url(#stroke);} ";
-    const char data[] = "h1 {fill: #123; stroke: red; } ";
+    const char data[] = "h1 {fill: #123; stroke: red; filter: url(#x); } ";
 //  const char data[] = "h1 {stroke-dasharray: none;text-shadow: none } ";
     //const char data[] = "h1 {text-shadow: 1px 5px 10px red } ";
 //  const char data[] = "h1 {text-shadow: 5px 10px 100px red; filter:none;} ";
@@ -108,10 +108,11 @@ int main(void)
         HL_LOGW("text_shadow color=0x%x\n", color);
 
 
-        lwc_string *filter = NULL;
-        css_computed_filter(
-                style->styles[CSS_PSEUDO_ELEMENT_NONE],
-                &filter);
+        const css_computed_filter_list *filters = css_computed_filters(
+                style->styles[CSS_PSEUDO_ELEMENT_NONE]);
+        lwc_string *filter = filters != NULL && filters->count == 1 &&
+                filters->items[0].type == CSS_FILTER_FUNCTION_URL ?
+                filters->items[0].data.url : NULL;
         HL_LOGW("text_shadow filter=%s\n", filter ? lwc_string_data(filter) : "");
 
         lwc_string *fill = NULL;
@@ -141,6 +142,8 @@ int main(void)
         {
             fprintf(stderr, "index=%d|values=%d\n", i, values[i]);
         }
+        free(values);
+        free(units);
 
         hl_css_select_result_destroy(style);
         domruler_element_node_destroy(domNode);

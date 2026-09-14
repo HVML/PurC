@@ -1,6 +1,8 @@
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_OPEN_MERGE_REQUESTS'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "push"'
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
@@ -30,33 +32,40 @@ variables:
 ai-review:
   stage: ai-review
   tags:
-    - magic-runner
+    - e530c-runner
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        paths:
-          - Source/**/*
-          - CMakeLists.txt
-          - .gitlab-ci.yml
       when: on_success
     - when: never
   variables:
     CC_IMAGE: "ai-review-claude:latest"
-    CC_AI_REVIEW_CONTAINER_CI_DIR: "/ci-common"
-    CC_AI_REVIEW_CI_DIR: "/tmp/claude-review"
-    CC_AI_REVIEW_CI_REPO_REF: "main"
+    CC_AI_REVIEW_CONTAINER_SOURCE_DIR: "/app/ci/claude_review"
     CC_TRACE: "0"
     CC_TRACE_VERBOSE: "0"
     CC_MAX_INLINE: "100"
     CC_MAX_NON_DIFF_NOTE: "100"
     CC_MAX_PER_FILE: "8"
+    CC_AI_REVIEW_TRUSTED_TREE: "368d8bb376334d8771cef9e02f48cb3be685c9e8"
     MAX_MCP_OUTPUT_TOKENS: "12000"
     CLAUDE_CODE_EFFORT_LEVEL: "max"
     # 确保容器内有必要的工具
     DOCKER_RUN_ADDITIONAL_ARGS: ""
   before_script:
+    - |
+      CC_ACTUAL_REVIEW_TREE="$(git rev-parse "${CI_COMMIT_SHA}:ci/claude_review")"
+      if [ "${CC_ACTUAL_REVIEW_TREE}" != "${CC_AI_REVIEW_TRUSTED_TREE}" ]; then
+          echo "ERROR: embedded AI review runtime is not trusted" >&2
+          exit 1
+      fi
+      export CC_ACTUAL_REVIEW_TREE
+      export CC_EFFECTIVE_REVIEW_BASE_SHA="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}"
+      export CC_EFFECTIVE_REVIEW_HEAD_SHA="$CI_COMMIT_SHA"
+      export SKIP_PUBLISH=0
+      if [ "${CC_REVIEW_MODE:-mr}" = "history" ]; then
+          . ./ci/claude_review/ci/prepare-history-review.sh || exit 1
+      fi
     - export CC_CONTAINER_NAME="runners-subase-${CI_JOB_NAME}-${CI_PIPELINE_ID}"
-    - export CC_AI_REVIEW_CI_DIR="${CC_AI_REVIEW_CI_DIR:-/tmp/claude-review}"
+    - export CC_AI_REVIEW_SOURCE_DIR="${CI_PROJECT_DIR}/ci/claude_review"
     - |
       set +x
       echo "AI Review Image    : ${CC_IMAGE}"
@@ -82,11 +91,6 @@ ai-review:
           echo "ERROR: CC_AI_REVIEW_GITLAB_TOKEN (or *_MAJOR/*_MINOR) is required" >&2
           exit 1
       fi
-      if [ -z "${CC_AI_REVIEW_CI_REPO_URL:-}" ]; then
-          echo "ERROR: CC_AI_REVIEW_CI_REPO_URL is required" >&2
-          exit 1
-      fi
-
       export CC_AI_REVIEW_EFFECTIVE_MODEL="${CC_AI_REVIEW_MODEL}"
       export CC_AI_REVIEW_EFFECTIVE_BASE_URL="${CC_AI_REVIEW_BASE_URL}"
       export CC_AI_REVIEW_EFFECTIVE_TOKEN="${CC_AI_REVIEW_API_TOKEN}"
@@ -104,42 +108,20 @@ ai-review:
       export CC_GITLAB_TOKEN="${CC_AI_REVIEW_GITLAB_TOKEN}"
       export CC_PROJECT_ID="${CC_AI_REVIEW_PROJECT_ID:-$CI_PROJECT_ID}"
       export CC_MR_IID="${CC_AI_REVIEW_MR_IID:-$CI_MERGE_REQUEST_IID}"
-      export CC_SUMMARY_TAG="<!-- claude-review-summary:${CI_JOB_ID} -->"
+      export CC_SUMMARY_TAG="<!-- claude-review-summary:${CI_JOB_ID}:${CI_COMMIT_SHA} -->"
       export CC_INLINE_TAG="<!-- claude-review-inline:${CI_JOB_ID} -->"
       export CC_MODEL="${CC_AI_REVIEW_EFFECTIVE_MODEL}"
-      export CC_AI_REVIEW_CI_REPO_CLONE_URL="${CC_AI_REVIEW_CI_REPO_URL}"
-      if [ -n "${CC_AI_REVIEW_CI_REPO_TOKEN:-}" ]; then
-          # 清理 Token 和用户名的换行符与空白字符
-          CLEAN_TOKEN=$(printf '%s' "${CC_AI_REVIEW_CI_REPO_TOKEN}" | tr -d '\n\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          CLEAN_USER=$(printf '%s' "${CC_AI_REVIEW_CI_REPO_USER:-oauth2}" | tr -d '\n\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          case "${CC_AI_REVIEW_CI_REPO_CLONE_URL}" in
-              https://*)
-                  export CC_AI_REVIEW_CI_REPO_CLONE_URL="https://${CLEAN_USER}:${CLEAN_TOKEN}@${CC_AI_REVIEW_CI_REPO_CLONE_URL#https://}"
-                  ;;
-              http://*)
-                  export CC_AI_REVIEW_CI_REPO_CLONE_URL="http://${CLEAN_USER}:${CLEAN_TOKEN}@${CC_AI_REVIEW_CI_REPO_CLONE_URL#http://}"
-                  ;;
-          esac
-      fi
+      export CC_PREVIOUS_REVIEW_FILE="/tmp/ai-review-${CI_PROJECT_ID}-${CI_MERGE_REQUEST_IID}.md"
+      : > "${CC_PREVIOUS_REVIEW_FILE}"
+      python3 "${CI_PROJECT_DIR}/ci/claude_review/ci/ai-review/scripts/previous_review.py" \
+          "${CC_PREVIOUS_REVIEW_FILE}" >/dev/null
+      echo "Full MR review base : ${CC_EFFECTIVE_REVIEW_BASE_SHA}"
     - docker stop "$CC_CONTAINER_NAME" >/dev/null 2>&1 || true
     - docker rm "$CC_CONTAINER_NAME" >/dev/null 2>&1 || true
-    - |
-      # 使用统一目录，git pull 更新
-      if [ -d "$CC_AI_REVIEW_CI_DIR/.git" ]; then
-          echo "[INFO] Directory exists, updating with git pull..."
-          git -C "$CC_AI_REVIEW_CI_DIR" pull --depth 1 origin "${CC_AI_REVIEW_CI_REPO_REF}" || true
-      else
-          echo "[INFO] Directory not found, cloning..."
-          git clone --depth 1 --branch "${CC_AI_REVIEW_CI_REPO_REF}" \
-              "${CC_AI_REVIEW_CI_REPO_CLONE_URL}" \
-              "$CC_AI_REVIEW_CI_DIR"
-      fi
-      # 验证版本
-      echo "[INFO] review.sh version:"
-      head -5 "${CC_AI_REVIEW_CI_DIR}/ci/ai-review/scripts/review.sh"
-    - test -f "${CC_AI_REVIEW_CI_DIR}/ci/ai-review/prompts/ai-review-prompt.md"
-    - test -f "${CC_AI_REVIEW_CI_DIR}/ci/ai-review/scripts/findings.schema.json"
-    - test -f "${CC_AI_REVIEW_CI_DIR}/ci/ai-review/scripts/review.sh"
+    - test -f "${CC_AI_REVIEW_SOURCE_DIR}/ci/ai-review/prompts/ai-review-prompt.md"
+    - test -f "${CC_AI_REVIEW_SOURCE_DIR}/ci/ai-review/scripts/findings.schema.json"
+    - test -f "${CC_AI_REVIEW_SOURCE_DIR}/ci/ai-review/scripts/publish.py"
+    - test -f "${CC_AI_REVIEW_SOURCE_DIR}/ci/ai-review/scripts/review.sh"
   script:
     - |
       touch "${CI_PROJECT_DIR}/claude_raw.json" \
@@ -167,8 +149,8 @@ ai-review:
       docker run \
           --name "$CC_CONTAINER_NAME" \
           --entrypoint /bin/bash \
-          -v "${CI_PROJECT_DIR}:/app" \
-          -v "${CC_AI_REVIEW_CI_DIR}:${CC_AI_REVIEW_CONTAINER_CI_DIR}:ro" \
+          -v "${CI_PROJECT_DIR}:/app:ro" \
+          -v "${CC_PREVIOUS_REVIEW_FILE}:/tmp/previous-review.md:ro" \
           -w /app \
           -e ANTHROPIC_BASE_URL \
           -e ANTHROPIC_AUTH_TOKEN \
@@ -176,12 +158,8 @@ ai-review:
           -e CLAUDE_CODE_EFFORT_LEVEL \
           -e MAX_MCP_OUTPUT_TOKENS \
           -e CC_GITLAB_API_URL \
-          -e CC_GITLAB_TOKEN \
-          -e CC_PROJECT_ID \
-          -e CC_MR_IID \
-          -e CC_SUMMARY_TAG \
-          -e CC_INLINE_TAG \
           -e CC_MODEL \
+          -e CC_PREVIOUS_REVIEW_FILE="/tmp/previous-review.md" \
           -e CC_MAX_INLINE \
           -e CC_MAX_NON_DIFF_NOTE \
           -e CC_MAX_PER_FILE \
@@ -190,10 +168,11 @@ ai-review:
           -e CC_TRACE_FILE="/tmp/claude_debug.log" \
           -e CC_STREAM_FILE="/tmp/claude_stream.jsonl" \
           -e CC_AUDIT_FILE="/tmp/claude_tool_audit.log" \
-          -e CI_COMMIT_SHA \
+          -e CI_COMMIT_SHA="$CC_EFFECTIVE_REVIEW_HEAD_SHA" \
+          -e SKIP_PUBLISH \
           -e CI \
           -e GITLAB_CI \
-          -e CI_MERGE_REQUEST_DIFF_BASE_SHA \
+          -e CI_MERGE_REQUEST_DIFF_BASE_SHA="$CC_EFFECTIVE_REVIEW_BASE_SHA" \
           -e CI_MERGE_REQUEST_TARGET_BRANCH_NAME \
           -e CI_MERGE_REQUEST_PROJECT_ID \
           -e CI_SERVER_URL \
@@ -201,13 +180,13 @@ ai-review:
           -e CI_PROJECT_PATH \
           -e GITLAB_USER_LOGIN \
           -e GITLAB_USER_EMAIL \
-          -e CI_SCRIPTS_DIR="${CC_AI_REVIEW_CONTAINER_CI_DIR}/ci/ai-review/scripts" \
-          -e CI_PROMPTS_DIR="${CC_AI_REVIEW_CONTAINER_CI_DIR}/ci/ai-review/prompts" \
+          -e CI_SCRIPTS_DIR="${CC_AI_REVIEW_CONTAINER_SOURCE_DIR}/ci/ai-review/scripts" \
+          -e CI_PROMPTS_DIR="${CC_AI_REVIEW_CONTAINER_SOURCE_DIR}/ci/ai-review/prompts" \
           -e MR_DIFF_FILE="/tmp/mr.diff" \
-          -e PROMPT_FILE="${CC_AI_REVIEW_CONTAINER_CI_DIR}/ci/ai-review/prompts/ai-review-prompt.md" \
-          -e SCHEMA_FILE="${CC_AI_REVIEW_CONTAINER_CI_DIR}/ci/ai-review/scripts/findings.schema.json" \
+          -e PROMPT_FILE="${CC_AI_REVIEW_CONTAINER_SOURCE_DIR}/ci/ai-review/prompts/ai-review-prompt.md" \
+          -e SCHEMA_FILE="${CC_AI_REVIEW_CONTAINER_SOURCE_DIR}/ci/ai-review/scripts/findings.schema.json" \
           "${CC_IMAGE}" \
-          ${CC_AI_REVIEW_CONTAINER_CI_DIR}/ci/ai-review/scripts/review.sh
+          ${CC_AI_REVIEW_CONTAINER_SOURCE_DIR}/ci/ai-review/scripts/review.sh
       CC_REVIEW_STATUS=$?
 
       # 检查容器状态
@@ -231,11 +210,17 @@ ai-review:
       docker cp "${CC_CONTAINER_NAME}:/tmp/container_debug.log" "${CI_PROJECT_DIR}/container_debug.log" 2>&1 || echo "[WARN] Failed to copy container_debug.log"
       docker cp "${CC_CONTAINER_NAME}:/tmp/claude_raw.json" "${CI_PROJECT_DIR}/claude_raw.json" 2>&1 || echo "[WARN] Failed to copy claude_raw.json"
       docker cp "${CC_CONTAINER_NAME}:/tmp/findings.json" "${CI_PROJECT_DIR}/findings.json" 2>&1 || echo "[WARN] Failed to copy findings.json"
+      docker cp "${CC_CONTAINER_NAME}:/tmp/mr.diff" "${CI_PROJECT_DIR}/review.diff" 2>&1 || echo "[WARN] Failed to copy review.diff"
       docker cp "${CC_CONTAINER_NAME}:/tmp/claude_stderr.log" "${CI_PROJECT_DIR}/claude_stderr.log" 2>&1 || echo "[WARN] Failed to copy claude_stderr.log"
       docker cp "${CC_CONTAINER_NAME}:/tmp/claude_debug.log" "${CI_PROJECT_DIR}/claude_debug.log" 2>&1 || echo "[WARN] Failed to copy claude_debug.log"
       docker cp "${CC_CONTAINER_NAME}:/tmp/claude_stream.jsonl" "${CI_PROJECT_DIR}/claude_stream.jsonl" 2>&1 || echo "[WARN] Failed to copy claude_stream.jsonl"
       docker cp "${CC_CONTAINER_NAME}:/tmp/claude_tool_audit.log" "${CI_PROJECT_DIR}/claude_tool_audit.log" 2>&1 || echo "[WARN] Failed to copy claude_tool_audit.log"
       echo "[INFO] Container files copied"
+      if [ "${SKIP_PUBLISH:-0}" != "1" ]; then
+          MR_DIFF_FILE="${CI_PROJECT_DIR}/review.diff" \
+          python3 "${CC_AI_REVIEW_SOURCE_DIR}/ci/ai-review/scripts/publish.py" \
+              "${CI_PROJECT_DIR}/findings.json"
+      fi
       docker cp "${CC_CONTAINER_NAME}:/tmp/findings.json" "${CI_PROJECT_DIR}/findings.json" 2>/dev/null || true
       docker cp "${CC_CONTAINER_NAME}:/tmp/claude_stderr.log" "${CI_PROJECT_DIR}/claude_stderr.log" 2>/dev/null || true
       docker cp "${CC_CONTAINER_NAME}:/tmp/claude_debug.log" "${CI_PROJECT_DIR}/claude_debug.log" 2>/dev/null || true
@@ -273,6 +258,7 @@ ai-review:
     paths:
       - claude_raw.json
       - findings.json
+      - review-range.txt
       - claude_stderr.log
       - claude_debug.log
       - claude_stream.jsonl
@@ -280,7 +266,6 @@ ai-review:
   after_script:
     - docker stop "$CC_CONTAINER_NAME" >/dev/null 2>&1 || true
     - docker rm "$CC_CONTAINER_NAME" >/dev/null 2>&1 || true
-    - echo "[INFO] Kept ${CC_AI_REVIEW_CI_DIR} for debugging"
   allow_failure: true
 
 build:purc:

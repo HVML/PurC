@@ -46,6 +46,29 @@ static inline css_error set_transform(css_computed_style *style, uint8_t type,
     return CSS_OK;
 }'''
 
+overrides['get']['filter'] = '''\
+static inline uint8_t get_filter(const css_computed_style *style,
+        const css_computed_filter_list **list)
+{
+    uint32_t bits = (style->i.bits[FILTER_INDEX] & FILTER_MASK) >>
+            FILTER_SHIFT;
+    if (list != NULL) {
+        *list = style->filter_properties;
+    }
+    return (uint8_t)bits;
+}'''
+
+overrides['set']['filter'] = '''\
+static inline css_error set_filter(css_computed_style *style, uint8_t type,
+        css_computed_filter_list *list)
+{
+    uint32_t *bits = &style->i.bits[FILTER_INDEX];
+    *bits = (*bits & ~FILTER_MASK) |
+            (((uint32_t)type << FILTER_SHIFT) & FILTER_MASK);
+    style->filter_properties = list;
+    return CSS_OK;
+}'''
+
 overrides['get']['clip'] = '''\
 static inline uint8_t get_clip(
 		const css_computed_style *style,
@@ -257,10 +280,19 @@ static inline uint8_t get_grid_template_columns(const css_computed_style *style,
     css_fixed **values, css_unit **units)
 {
     *size = style->i.grid_template_columns_size;
+    *values = NULL;
+    *units = NULL;
     if (*size > 0)
     {
         css_fixed* v = (css_fixed*) malloc(*size * sizeof(css_fixed));
         css_unit* u = (css_unit*) malloc(*size * sizeof(css_unit));
+        if (v == NULL || u == NULL)
+        {
+            free(v);
+            free(u);
+            *size = 0;
+            return style->i.grid_template_columns_type;
+        }
         for (int32_t i = 0; i < *size; i++)
         {
             v[i] = style->i.grid_template_columns[i];
@@ -276,21 +308,36 @@ overrides['set']['grid_template_columns'] = '''\
 static inline css_error set_grid_template_columns(css_computed_style *style, uint8_t type, int32_t size, css_fixed *values,
 		css_unit *units)
 {
-    style->i.grid_template_columns_type = type;
-    style->i.grid_template_columns_size = size;
-
     if (size == 0 || values == NULL || units == NULL)
     {
+        free(style->i.grid_template_columns);
+        free(style->i.grid_template_columns_unit);
+        style->i.grid_template_columns = NULL;
+        style->i.grid_template_columns_unit = NULL;
+        style->i.grid_template_columns_size = 0;
+        style->i.grid_template_columns_type = type;
         return CSS_OK;
     }
 
-    style->i.grid_template_columns = (css_fixed*) malloc(size * sizeof(css_fixed));
-    style->i.grid_template_columns_unit = (css_unit*) malloc(size *sizeof(css_unit));
+    css_fixed *new_values = (css_fixed*) malloc(size * sizeof(css_fixed));
+    css_unit *new_units = (css_unit*) malloc(size * sizeof(css_unit));
+    if (new_values == NULL || new_units == NULL)
+    {
+        free(new_values);
+        free(new_units);
+        return CSS_NOMEM;
+    }
     for (int32_t i = 0; i < size; i++)
     {
-        style->i.grid_template_columns[i] = values[i];
-        style->i.grid_template_columns_unit[i] = units[i];
+        new_values[i] = values[i];
+        new_units[i] = units[i];
     }
+	free(style->i.grid_template_columns);
+	free(style->i.grid_template_columns_unit);
+	style->i.grid_template_columns = new_values;
+	style->i.grid_template_columns_unit = new_units;
+	style->i.grid_template_columns_size = size;
+	style->i.grid_template_columns_type = type;
 	return CSS_OK;
 }'''
 
@@ -299,10 +346,19 @@ static inline uint8_t get_grid_template_rows(const css_computed_style *style, in
     css_fixed **values, css_unit **units)
 {
     *size = style->i.grid_template_rows_size;
+    *values = NULL;
+    *units = NULL;
     if (*size > 0)
     {
         css_fixed* v = (css_fixed*) malloc(*size * sizeof(css_fixed));
         css_unit* u = (css_unit*) malloc(*size * sizeof(css_unit));
+        if (v == NULL || u == NULL)
+        {
+            free(v);
+            free(u);
+            *size = 0;
+            return style->i.grid_template_rows_type;
+        }
         for (int32_t i = 0; i < *size; i++)
         {
             v[i] = style->i.grid_template_rows[i];
@@ -318,21 +374,36 @@ overrides['set']['grid_template_rows'] = '''\
 static inline css_error set_grid_template_rows(css_computed_style *style, uint8_t type, int32_t size, css_fixed *values,
 		css_unit *units)
 {
-    style->i.grid_template_rows_type = type;
-    style->i.grid_template_rows_size = size;
-
     if (size == 0 || values == NULL || units == NULL)
     {
+        free(style->i.grid_template_rows);
+        free(style->i.grid_template_rows_unit);
+        style->i.grid_template_rows = NULL;
+        style->i.grid_template_rows_unit = NULL;
+        style->i.grid_template_rows_size = 0;
+        style->i.grid_template_rows_type = type;
         return CSS_OK;
     }
 
-    style->i.grid_template_rows = (css_fixed*) malloc(size * sizeof(css_fixed));
-    style->i.grid_template_rows_unit = (css_unit*) malloc(size *sizeof(css_unit));
+    css_fixed *new_values = (css_fixed*) malloc(size * sizeof(css_fixed));
+    css_unit *new_units = (css_unit*) malloc(size * sizeof(css_unit));
+    if (new_values == NULL || new_units == NULL)
+    {
+        free(new_values);
+        free(new_units);
+        return CSS_NOMEM;
+    }
     for (int32_t i = 0; i < size; i++)
     {
-        style->i.grid_template_rows[i] = values[i];
-        style->i.grid_template_rows_unit[i] = units[i];
+        new_values[i] = values[i];
+        new_units[i] = units[i];
     }
+	free(style->i.grid_template_rows);
+	free(style->i.grid_template_rows_unit);
+	style->i.grid_template_rows = new_values;
+	style->i.grid_template_rows_unit = new_units;
+	style->i.grid_template_rows_size = size;
+	style->i.grid_template_rows_type = type;
 	return CSS_OK;
 }'''
 
@@ -681,10 +752,19 @@ static inline uint8_t get_stroke_dasharray(const css_computed_style *style, int3
     bits >>= STROKE_DASHARRAY_SHIFT;
 
     *size = style->i.stroke_dasharray_size;
+    *values = NULL;
+    *units = NULL;
     if (*size > 0)
     {
         css_fixed* v = (css_fixed*) malloc(*size * sizeof(css_fixed));
         css_unit* u = (css_unit*) malloc(*size * sizeof(css_unit));
+        if (v == NULL || u == NULL)
+        {
+            free(v);
+            free(u);
+            *size = 0;
+            return (bits & 0x3);
+        }
         for (int32_t i = 0; i < *size; i++)
         {
             v[i] = style->i.stroke_dasharray[i];
@@ -706,24 +786,38 @@ static inline css_error set_stroke_dasharray(css_computed_style *style, uint8_t 
 
     bits = &style->i.bits[STROKE_DASHARRAY_INDEX];
 
-    /* 2bits: tt : type */
-    *bits = (*bits & ~STROKE_DASHARRAY_MASK) | (((uint32_t)type & 0x3) <<
-                    STROKE_DASHARRAY_SHIFT);
-
-    style->i.stroke_dasharray_size = size;
-
     if (size == 0 || values == NULL || units == NULL)
     {
+        free(style->i.stroke_dasharray);
+        free(style->i.stroke_dasharray_unit);
+        style->i.stroke_dasharray = NULL;
+        style->i.stroke_dasharray_unit = NULL;
+        style->i.stroke_dasharray_size = 0;
+        *bits = (*bits & ~STROKE_DASHARRAY_MASK) |
+                (((uint32_t)type & 0x3) << STROKE_DASHARRAY_SHIFT);
         return CSS_OK;
     }
 
-    style->i.stroke_dasharray = (css_fixed*) malloc(size * sizeof(css_fixed));
-    style->i.stroke_dasharray_unit = (css_unit*) malloc(size *sizeof(css_unit));
+    css_fixed *new_values = (css_fixed*) malloc(size * sizeof(css_fixed));
+    css_unit *new_units = (css_unit*) malloc(size * sizeof(css_unit));
+    if (new_values == NULL || new_units == NULL)
+    {
+        free(new_values);
+        free(new_units);
+        return CSS_NOMEM;
+    }
     for (int32_t i = 0; i < size; i++)
     {
-        style->i.stroke_dasharray[i] = values[i];
-        style->i.stroke_dasharray_unit[i] = units[i];
+        new_values[i] = values[i];
+        new_units[i] = units[i];
     }
+    free(style->i.stroke_dasharray);
+    free(style->i.stroke_dasharray_unit);
+    style->i.stroke_dasharray = new_values;
+    style->i.stroke_dasharray_unit = new_units;
+    style->i.stroke_dasharray_size = size;
+    *bits = (*bits & ~STROKE_DASHARRAY_MASK) |
+            (((uint32_t)type & 0x3) << STROKE_DASHARRAY_SHIFT);
     return CSS_OK;
 }'''
 

@@ -37,6 +37,10 @@
 #include <string.h>
 
 #include "csseng.h"
+#include "select/computed.h"
+#include "select/propget.h"
+#include "select/properties/properties.h"
+#include "select/stylesheet.h"
 #include "testutils.h"
 
 /* Convert an integer/real to CSSEng fixed point (matches existing tests). */
@@ -2026,6 +2030,23 @@ static void test_transform_override_and_calc_copy(void)
     cascade_cleanup(&s);
 }
 
+static void test_transform_important(void)
+{
+    printf("TEST: test_transform_important\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { transform: translateX(2px) !important; "
+        "transform: translateX(9px); }");
+    const css_transform_function *items = NULL;
+    uint32_t count = 0;
+    assert(css_computed_transform(style, &items, &count) == CSS_TRANSFORM_SET);
+    assert(items != NULL && count == 1);
+    assert(items[0].type == CSS_TRANSFORM_FUNCTION_TRANSLATE_X);
+    assert(items[0].args[0].value == FIX(2));
+    printf("  PASS: important transform declaration survives list parsing\n");
+    cascade_cleanup(&s);
+}
+
 static void test_phase5_elliptical_radius_and_text_shadows(void)
 {
     printf("TEST: test_phase5_elliptical_radius_and_text_shadows\n");
@@ -2047,16 +2068,462 @@ static void test_phase5_elliptical_radius_and_text_shadows(void)
     cascade_cleanup(&s);
 }
 
+static void test_filter_structured_access(void)
+{
+    printf("TEST: test_filter_structured_access\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { filter: blur(calc(2px + 3px)) brightness(80%) "
+        "contrast(1.25) grayscale(20%) hue-rotate(-0.25turn) "
+        "invert(10%) opacity(0.5) saturate(2) sepia(30%) "
+        "drop-shadow(4px 6px calc(1px + 2px) #112233); }");
+    const css_computed_filter_list *list = css_computed_filters(style);
+    assert(list != NULL && list->count == 10);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_BLUR);
+    assert(list->items[0].data.value.unit == CSS_UNIT_CALC);
+    assert(css_computed_style_get_calc(style,
+            (uint32_t)list->items[0].data.value.value) != NULL);
+    assert(list->items[1].type == CSS_FILTER_FUNCTION_BRIGHTNESS);
+    assert(list->items[1].data.value.unit == CSS_UNIT_PCT);
+    assert(list->items[1].data.value.value == FIX(80));
+    assert(list->items[2].data.value.unit == CSS_UNIT_NUMBER);
+    assert(list->items[2].data.value.value == FLTTOFIX(1.25));
+    assert(list->items[6].data.value.unit == CSS_UNIT_NUMBER);
+    assert(list->items[6].data.value.value == FLTTOFIX(0.5));
+    assert(list->items[7].data.value.unit == CSS_UNIT_NUMBER);
+    assert(list->items[7].data.value.value == FIX(2));
+    assert(list->items[4].type == CSS_FILTER_FUNCTION_HUE_ROTATE);
+    assert(list->items[4].data.value.unit == CSS_UNIT_TURN);
+    assert(list->items[9].type == CSS_FILTER_FUNCTION_DROP_SHADOW);
+    assert(list->items[9].data.drop_shadow.offset_x.value == FIX(4));
+    assert(list->items[9].data.drop_shadow.blur_radius.unit == CSS_UNIT_CALC);
+    assert(!list->items[9].data.drop_shadow.color_is_current_color);
+    assert(list->items[9].data.drop_shadow.color == 0xff112233);
+    assert(css_computed_style_get_calc(style, (uint32_t)
+            list->items[9].data.drop_shadow.blur_radius.value) != NULL);
+    assert(css_computed_style_get_calc(style, UINT32_MAX) == NULL);
+    printf("  PASS: ordered functions, units, color and calc are structured\n");
+    cascade_cleanup(&s);
+}
+
+static void test_filter_override_none_and_url(void)
+{
+    printf("TEST: test_filter_override_none_and_url\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "html { filter: blur(9px); } "
+        "div { filter: blur(2px); filter: none; }");
+    assert(css_computed_filters(style) == NULL);
+    printf("  PASS: filter is non-inherited and later none wins\n");
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s, "html { filter: blur(9px); } div { }");
+    assert(css_computed_filters(style) == NULL);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "html { filter: blur(calc(2px + 3px)); } "
+        "div { filter: inherit; }");
+    const css_computed_filter_list *list = css_computed_filters(style);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_BLUR);
+    assert(list->items[0].data.value.unit == CSS_UNIT_CALC);
+    assert(css_computed_style_get_calc(style,
+            (uint32_t)list->items[0].data.value.value) != NULL);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s, "div { filter: url(#existing-filter); }");
+    list = css_computed_filters(style);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_URL);
+    assert(list->items[0].data.url != NULL);
+    assert(strstr(lwc_string_data(list->items[0].data.url),
+            "#existing-filter") != NULL);
+    printf("  PASS: sole URL remains available to the FiSVG adapter\n");
+    cascade_cleanup(&s);
+}
+
+static void test_filter_compose_copies_calc(void)
+{
+    printf("TEST: test_filter_compose_copies_calc\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { filter: blur(calc(10% + 2px)) "
+        "drop-shadow(calc(1px + 2px) 4px 5px currentColor); }");
+    const css_computed_filter_list *list = css_computed_filters(style);
+    assert(list != NULL && list->count == 2);
+    assert(list->items[0].data.value.unit == CSS_UNIT_CALC);
+    assert(css_computed_style_get_calc(style,
+            (uint32_t)list->items[0].data.value.value) != NULL);
+    assert(list->items[1].data.drop_shadow.offset_x.unit == CSS_UNIT_CALC);
+    assert(css_computed_style_get_calc(style, (uint32_t)
+            list->items[1].data.drop_shadow.offset_x.value) != NULL);
+    assert(list->items[1].data.drop_shadow.color_is_current_color);
+    printf("  PASS: composed filter owns copied calc trees\n");
+    cascade_cleanup(&s);
+}
+
+static void test_filter_calc_indexes_survive_var_resolution(void)
+{
+    printf("TEST: test_filter_calc_indexes_survive_var_resolution\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { --tone: #123456; color: var(--tone); "
+        "width: calc(100% - 40px); filter: blur(calc(2px + 3px)); }");
+    css_fixed width = 0;
+    css_unit width_unit = CSS_UNIT_PX;
+    assert(css_computed_width(style, &width, &width_unit) == CSS_WIDTH_SET);
+    assert(width_unit == CSS_UNIT_CALC);
+    const css_computed_filter_list *list = css_computed_filters(style);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].data.value.unit == CSS_UNIT_CALC);
+
+    css_calc_context ctx = make_xgui_context();
+    int32_t result = 0;
+    uint32_t unit = 0;
+    css_calc_node *expr = css_computed_style_get_calc(style, (uint32_t)width);
+    assert(expr != NULL);
+    assert(css__calc_evaluate(expr, &ctx, &result, &unit) == CSS_OK);
+    assert(unit == CSS_UNIT_PX && result == FIX(960));
+
+    expr = css_computed_style_get_calc(style,
+            (uint32_t)list->items[0].data.value.value);
+    assert(expr != NULL);
+    assert(css__calc_evaluate(expr, &ctx, &result, &unit) == CSS_OK);
+    assert(unit == CSS_UNIT_PX && result == FIX(5));
+    printf("  PASS: width and filter calc indexes survive var() cloning\n");
+    cascade_cleanup(&s);
+}
+
+static void test_filter_defaults_and_invalid_atomicity(void)
+{
+    printf("TEST: test_filter_defaults_and_invalid_atomicity\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { filter: blur() brightness() hue-rotate() sepia(); }");
+    const css_computed_filter_list *list = css_computed_filters(style);
+    assert(list != NULL && list->count == 4);
+    assert(list->items[0].data.value.value == 0);
+    assert(list->items[1].data.value.value == FIX(1));
+    assert(list->items[2].data.value.value == 0);
+    assert(list->items[3].data.value.value == FIX(1));
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { filter: blur(3px); filter: blur(2px) unknown(1); "
+        "filter: blur(-1px); filter: brightness(10px); "
+        "filter: saturate(2em); filter: blur(1fr); "
+        "filter: blur(1dppx); filter: blur(3); }");
+    list = css_computed_filters(style);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_BLUR);
+    assert(list->items[0].data.value.value == FIX(3));
+    printf("  PASS: omitted defaults work and invalid chains are atomic\n");
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { filter: grayscale(150%) opacity(2) blur(2px); }");
+    list = css_computed_filters(style);
+    assert(list != NULL && list->count == 3);
+    assert(list->items[0].data.value.value == FIX(100));
+    assert(list->items[1].data.value.value == FIX(1));
+    assert(list->items[2].data.value.value == FIX(2));
+    cascade_cleanup(&s);
+}
+
+static void test_filter_important_and_url_grammar(void)
+{
+    printf("TEST: test_filter_important_and_url_grammar\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { filter: blur(2px) !important; "
+        "filter: blur(calc(9px + 1px)) drop-shadow(1px 2px red); }");
+    const css_computed_filter_list *list = css_computed_filters(style);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_BLUR);
+    assert(list->items[0].data.value.value == FIX(2));
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { filter: url(#kept) !important; filter: url(#lost); }");
+    list = css_computed_filters(style);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_URL);
+    assert(strstr(lwc_string_data(list->items[0].data.url), "#kept") != NULL);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { filter: blur(3px); filter: url(#a) blur(1px); "
+        "filter: url(#a) url(#b); }");
+    list = css_computed_filters(style);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_BLUR);
+    assert(list->items[0].data.value.value == FIX(3));
+    printf("  PASS: important survives and URL lists reject mixed values\n");
+    cascade_cleanup(&s);
+}
+
+static void test_filter_hint_preserves_status(void)
+{
+    printf("TEST: test_filter_hint_preserves_status\n");
+    css_computed_style *style = NULL;
+    css_hint hint = { 0 };
+    const css_computed_filter_list *list = NULL;
+
+    assert(css_computed_filter_type(NULL) == CSS_FILTER_INHERIT);
+
+    assert(css__computed_style_create(&style) == CSS_OK);
+    hint.status = CSS_FILTER_INHERIT;
+    assert(css__set_filter_from_hint(&hint, style) == CSS_OK);
+    assert(get_filter(style, &list) == CSS_FILTER_INHERIT);
+    assert(css_computed_filter_type(style) == CSS_FILTER_INHERIT);
+    assert(list == NULL);
+    assert(css_computed_style_destroy(style) == CSS_OK);
+
+    assert(css__computed_style_create(&style) == CSS_OK);
+    hint.status = CSS_FILTER_SET;
+    assert(lwc_intern_string("#hint-filter", 12, &hint.data.string) ==
+            lwc_error_ok);
+    assert(css__set_filter_from_hint(&hint, style) == CSS_OK);
+    assert(get_filter(style, &list) == CSS_FILTER_SET);
+    assert(css_computed_filter_type(style) == CSS_FILTER_SET);
+    assert(list != NULL && list->count == 1);
+    assert(list->items[0].type == CSS_FILTER_FUNCTION_URL);
+    assert(strcmp(lwc_string_data(list->items[0].data.url),
+            "#hint-filter") == 0);
+    assert(css_computed_style_destroy(style) == CSS_OK);
+    printf("  PASS: presentational hint retains inherit status\n");
+}
+
+static void test_stylesheet_string_bounds(void)
+{
+    printf("TEST: test_stylesheet_string_bounds\n");
+    css_stylesheet *sheet = make_sheet("div { color: red; }");
+    lwc_string *value = NULL;
+    assert(css__stylesheet_string_get(sheet, 0, &value) == CSS_BADPARM);
+    assert(css__stylesheet_string_get(sheet, 1, &value) == CSS_BADPARM);
+    assert(css__stylesheet_string_get(sheet, UINT32_MAX, &value) ==
+            CSS_BADPARM);
+    css_stylesheet_destroy(sheet);
+    printf("  PASS: stylesheet string indexes reject empty and out-of-range values\n");
+}
+
+static void test_variable_length_properties_important(void)
+{
+    printf("TEST: test_variable_length_properties_important\n");
+    assert(css__stylesheet_style_appendOPV(NULL, CSS_PROP_COLOR, 0, 0) ==
+            CSS_BADPARM);
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { text-shadow: 1px 2px #112233 !important; "
+        "box-shadow: 3px 4px 5px #445566 !important; "
+        "stroke-dasharray: 10px 5px !important; stroke-dasharray: !important; "
+        "background-image: linear-gradient(red, blue) !important; "
+        "border-top-left-radius: 10px 20px !important; "
+        "background-size: 40px 50% !important; "
+        "aspect-ratio: 16 / 9 !important; "
+        "border-top-left-radius: 1px; background-size: auto; "
+        "aspect-ratio: 1 / 1; }");
+    const css_computed_text_shadow_list *text =
+            css_computed_text_shadows(style);
+    assert(text != NULL && text->count == 1);
+    assert(css_computed_box_shadow_count(style) == 1);
+    assert(css_computed_background_gradient_count(style) == 1);
+    css_fixed x, y;
+    css_unit xu, yu;
+    assert(css_computed_border_top_left_radius(style, &x, &xu, &y, &yu) ==
+            CSS_BORDER_TOP_LEFT_RADIUS_SET);
+    assert(x == INTTOFIX(10) && xu == CSS_UNIT_PX);
+    assert(y == INTTOFIX(20) && yu == CSS_UNIT_PX);
+    assert(css_computed_background_size(style, &x, &xu, &y, &yu) ==
+            CSS_BACKGROUND_SIZE_SET_SIZE);
+    assert(x == INTTOFIX(40) && xu == CSS_UNIT_PX);
+    assert(y == INTTOFIX(50) && yu == CSS_UNIT_PCT);
+    assert(css_computed_aspect_ratio(style, &x, &y) == CSS_ASPECT_RATIO_SET);
+    assert(x == INTTOFIX(16) && y == INTTOFIX(9));
+    int32_t dash_count = 0;
+    css_fixed *dash_values = NULL;
+    css_unit *dash_units = NULL;
+    assert(css_computed_stroke_dasharray(style, &dash_count, &dash_values,
+            &dash_units) == CSS_STROKE_DASHARRAY_SET);
+    assert(dash_count == 2);
+    assert(dash_values[0] == INTTOFIX(10) &&
+            dash_values[1] == INTTOFIX(5));
+    assert(dash_units[0] == CSS_UNIT_PX && dash_units[1] == CSS_UNIT_PX);
+    free(dash_values);
+    free(dash_units);
+    printf("  PASS: important flags cover structured and scalar bytecode\n");
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s, "div { stroke-dasharray: 4 2; }");
+    dash_count = 0;
+    dash_values = NULL;
+    dash_units = NULL;
+    assert(css_computed_stroke_dasharray(style, &dash_count, &dash_values,
+            &dash_units) == CSS_STROKE_DASHARRAY_SET);
+    assert(dash_count == 2 && dash_values[0] == INTTOFIX(4) &&
+            dash_values[1] == INTTOFIX(2));
+    assert(dash_units[0] == CSS_UNIT_PX && dash_units[1] == CSS_UNIT_PX);
+    free(dash_values);
+    free(dash_units);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s, "div { stroke-dasharray: 10% 5%; }");
+    dash_count = 0;
+    dash_values = NULL;
+    dash_units = NULL;
+    assert(css_computed_stroke_dasharray(style, &dash_count, &dash_values,
+            &dash_units) == CSS_STROKE_DASHARRAY_SET);
+    assert(dash_count == 2 && dash_values[0] == INTTOFIX(10) &&
+            dash_values[1] == INTTOFIX(5));
+    assert(dash_units[0] == CSS_UNIT_PCT && dash_units[1] == CSS_UNIT_PCT);
+    free(dash_values);
+    free(dash_units);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { stroke-dasharray: 7px 3px; "
+        "stroke-dasharray: -1px; stroke-dasharray: -10%; "
+        "stroke-dasharray: calc(10px); }");
+    dash_count = 0;
+    dash_values = NULL;
+    dash_units = NULL;
+    assert(css_computed_stroke_dasharray(style, &dash_count, &dash_values,
+            &dash_units) == CSS_STROKE_DASHARRAY_SET);
+    assert(dash_count == 2 && dash_values[0] == INTTOFIX(7) &&
+            dash_values[1] == INTTOFIX(3));
+    assert(dash_units[0] == CSS_UNIT_PX && dash_units[1] == CSS_UNIT_PX);
+    free(dash_values);
+    free(dash_units);
+    cascade_cleanup(&s);
+    printf("  PASS: stroke dasharray accepts percentages and ignores invalid values\n");
+}
+
+static void test_single_radius_important(void)
+{
+    printf("TEST: test_single_radius_important\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { border-top-left-radius: 10px !important; "
+        "border-top-left-radius: 1px; }");
+    css_fixed x, y;
+    css_unit xu, yu;
+    assert(css_computed_border_top_left_radius(style, &x, &xu, &y, &yu) ==
+            CSS_BORDER_TOP_LEFT_RADIUS_SET);
+    assert(x == FIX(10) && y == FIX(10));
+    assert(xu == CSS_UNIT_PX && yu == CSS_UNIT_PX);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { border-radius: 12px !important; border-radius: 2px; }");
+    assert(css_computed_border_bottom_right_radius(style,
+            &x, &xu, &y, &yu) == CSS_BORDER_BOTTOM_RIGHT_RADIUS_SET);
+    assert(x == FIX(12) && y == FIX(12));
+    assert(xu == CSS_UNIT_PX && yu == CSS_UNIT_PX);
+    cascade_cleanup(&s);
+    printf("  PASS: single-value longhand and shorthand retain important\n");
+}
+
+static void test_transform_origin_and_grid_important(void)
+{
+    printf("TEST: test_transform_origin_and_grid_important\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { transform-origin: 10px 20px !important; "
+        "transform-origin: 1px 2px; }");
+    css_fixed x, y;
+    css_unit xu, yu;
+    assert(css_computed_transform_origin(style, &x, &xu, &y, &yu) ==
+            CSS_TRANSFORM_ORIGIN_SET);
+    assert(x == FIX(10) && y == FIX(20));
+    assert(xu == CSS_UNIT_PX && yu == CSS_UNIT_PX);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { grid: 100px / auto-flow !important; grid: none; }");
+    int32_t count;
+    css_fixed *values;
+    css_unit *units;
+    assert(css_computed_grid_template_rows(style, &count, &values, &units) ==
+            CSS_GRID_TEMPLATE_ROWS_SET);
+    assert(count == 1 && values[0] == FIX(100) && units[0] == CSS_UNIT_PX);
+    free(values);
+    free(units);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "div { grid: auto-flow / 100px !important; grid: none; }");
+    assert(css_computed_grid_template_columns(style,
+            &count, &values, &units) == CSS_GRID_TEMPLATE_COLUMNS_SET);
+    assert(count == 1 && values[0] == FIX(100) && units[0] == CSS_UNIT_PX);
+    free(values);
+    free(units);
+    cascade_cleanup(&s);
+
+    style = cascade_div(&s,
+        "html { grid-template-rows: 20px 30px; "
+        "grid-template-columns: 40px 50px; } "
+        "div { grid-template-rows: inherit; "
+        "grid-template-columns: inherit; }");
+    assert(css_computed_grid_template_rows(style, &count, &values, &units) ==
+            CSS_GRID_TEMPLATE_ROWS_SET);
+    assert(count == 2 && values[0] == FIX(20) && values[1] == FIX(30));
+    free(values);
+    free(units);
+    assert(css_computed_grid_template_columns(style,
+            &count, &values, &units) == CSS_GRID_TEMPLATE_COLUMNS_SET);
+    assert(count == 2 && values[0] == FIX(40) && values[1] == FIX(50));
+    free(values);
+    free(units);
+    cascade_cleanup(&s);
+    printf("  PASS: transform-origin and grid stop before important\n");
+}
+
+static void test_gradient_compose_remaps_calc(void)
+{
+    printf("TEST: test_gradient_compose_remaps_calc\n");
+    select_session s;
+    const css_computed_style *style = cascade_div(&s,
+        "div { background-image: linear-gradient(red calc(10% + 2px), "
+        "blue); }");
+    const css_gradient *gradient = css_computed_background_gradient(style, 0);
+    assert(gradient != NULL && gradient->type == CSS_GRADIENT_TYPE_LINEAR);
+    assert(gradient->linear.stops[0].unit == CSS_UNIT_CALC);
+    css_calc_node *expr = css_computed_style_get_calc(style,
+            (uint32_t)gradient->linear.stops[0].position);
+    assert(expr != NULL);
+    css_calc_context ctx = make_xgui_context();
+    int32_t result = 0;
+    uint32_t unit = 0;
+    assert(css__calc_evaluate(expr, &ctx, &result, &unit) == CSS_OK);
+    assert(unit == CSS_UNIT_PX && result == FIX(102));
+    printf("  PASS: composed gradient owns remapped calc expression\n");
+    cascade_cleanup(&s);
+}
+
 int main(int argc, char **argv)
 {
     printf("Starting calc() xGUI flow tests...\n\n");
 
     test_transform_initial_and_structured_access();
     test_transform_override_and_calc_copy();
+    test_transform_important();
+    test_filter_structured_access();
+    test_filter_override_none_and_url();
+    test_filter_compose_copies_calc();
+    test_filter_calc_indexes_survive_var_resolution();
+    test_filter_defaults_and_invalid_atomicity();
+    test_filter_important_and_url_grammar();
+    test_filter_hint_preserves_status();
+    test_stylesheet_string_bounds();
+    test_variable_length_properties_important();
+    test_single_radius_important();
+    test_transform_origin_and_grid_important();
+    test_gradient_compose_remaps_calc();
     test_phase5_elliptical_radius_and_text_shadows();
 
-    if (argc == 2 && strcmp(argv[1], "--transform-only") == 0) {
-        printf("\nAll transform access-flow tests passed!\n");
+    if (argc == 2 && strcmp(argv[1], "--structured-only") == 0) {
+        printf("\nAll structured access-flow tests passed!\n");
         return 0;
     }
 

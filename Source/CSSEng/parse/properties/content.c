@@ -65,7 +65,10 @@ css_error css__parse_content(css_language *c,
 /* Macro to output the value marker, awkward because we need to check
  * first to determine how the value is constructed.
  */
-#define CSS_APPEND(CSSVAL) css__stylesheet_style_append(result, first?buildOPV(CSS_PROP_CONTENT, 0, CSSVAL):CSSVAL)
+#define CSS_APPEND(CSSVAL) (first ? \
+		css__stylesheet_style_appendOPV(result, CSS_PROP_CONTENT, 0, \
+				(CSSVAL)) : \
+		css__stylesheet_style_append(result, (CSSVAL)))
 
 		bool first = true;
 		int prev_ctx = orig_ctx;
@@ -422,4 +425,3 @@ css_error css__parse_content(css_language *c,
 
 	return error;
 }
-

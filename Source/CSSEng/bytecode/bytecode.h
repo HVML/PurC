@@ -48,6 +48,7 @@ typedef enum unit {
 	UNIT_FR   = 21,
 
 	UNIT_CALC = 22,
+	UNIT_NUMBER = 23,
 
 	UNIT_PCT  = (1 << 8),
 
@@ -108,5 +109,4 @@ static inline bool isInherit(css_code_t OPV)
 }
 
 #endif
-
 
