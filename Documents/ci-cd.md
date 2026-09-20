@@ -6,7 +6,7 @@
 
 | 项目 | 当前配置 |
 | --- | --- |
-| 入口 | merge request、push 与 web 流水线；已有 MR 的分支跳过重复 push 流水线 |
+| 入口 | merge request、push 与 web 流水线；已有开放 MR 的分支跳过 push 流水线，没有开放 MR 时 push 触发构建/测试 |
 | 默认 Runner 标签 | `magic-runner` |
 | AI 审核 Runner 标签 | `e530c-runner` |
 | 阶段 | `ai-review` → `build` → `test` |
@@ -17,6 +17,13 @@
 | 工作区 | `GIT_CLEAN_FLAGS: none`，不能假定每次都是全新构建 |
 
 因此 MR 流水线成功不代表 C/C++ 构建和测试已通过，AI 审查也不是强制质量门禁。构建作业具有系统安装副作用，不能作为普通本地验证脚本直接照搬。当前没有独立的发布/部署阶段，但已有安装步骤会改变 Runner 环境。
+
+有开放 MR 时，push 流水线被跳过，MR 流水线只执行 ai-review；
+没有开放 MR 时，push 执行 build/test。手动 web 流水线规则保持不变。
+下游 xGUI 应在对应 PurC 提交的 build/test 完成后再构建；仅有 MR
+审核成功不能证明依赖已更新。当前安装发生在 build 作业中、测试之前，
+失败的测试不会回滚安装。共享标签不保证未来作业位于同一主机，需核对
+Runner manager/system ID 与安装前缀；当前配置并非跨项目依赖门禁。
 
 ## 调查与报告
 
