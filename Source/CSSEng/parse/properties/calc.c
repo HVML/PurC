@@ -153,9 +153,13 @@ static css_error parse_token_dimension(const css_token *token,
 		else if (unit_len == 2 && p[0] == 'p' && p[1] == 't') *unit = CSS_UNIT_PT;
 		else if (unit_len == 2 && p[0] == 'p' && p[1] == 'c') *unit = CSS_UNIT_PC;
 		else if (unit_len == 2 && p[0] == 'f' && p[1] == 'r') *unit = CSS_UNIT_FR;
+		else if (unit_len == 3 && p[0] == 'd' && p[1] == 'e' && p[2] == 'g') *unit = CSS_UNIT_DEG;
+		else if (unit_len == 3 && p[0] == 'r' && p[1] == 'a' && p[2] == 'd') *unit = CSS_UNIT_RAD;
 		else if (unit_len == 3 && p[0] == 'r' && p[1] == 'e' && p[2] == 'm') *unit = CSS_UNIT_REM;
 		else if (unit_len == 3 && p[0] == 'c' && p[1] == 'a' && p[2] == 'p') *unit = CSS_UNIT_CAP;
 		else if (unit_len == 3 && p[0] == 'r' && p[1] == 'l' && p[2] == 'h') *unit = CSS_UNIT_RLH;
+		else if (unit_len == 4 && p[0] == 'g' && p[1] == 'r' && p[2] == 'a' && p[3] == 'd') *unit = CSS_UNIT_GRAD;
+		else if (unit_len == 4 && p[0] == 't' && p[1] == 'u' && p[2] == 'r' && p[3] == 'n') *unit = CSS_UNIT_TURN;
 		else if (unit_len == 4 && p[0] == 'v' && p[1] == 'm' && p[2] == 'i' && p[3] == 'n') *unit = CSS_UNIT_VMIN;
 		else if (unit_len == 4 && p[0] == 'v' && p[1] == 'm' && p[2] == 'a' && p[3] == 'x') *unit = CSS_UNIT_VMAX;
 		else return CSS_INVALID;

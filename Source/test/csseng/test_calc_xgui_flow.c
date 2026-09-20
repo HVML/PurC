@@ -2163,6 +2163,42 @@ static void test_filter_compose_copies_calc(void)
     cascade_cleanup(&s);
 }
 
+static void test_filter_calc_angle_units(void)
+{
+    printf("TEST: test_filter_calc_angle_units\n");
+    static const char *declarations[] = {
+        "div { filter: hue-rotate(calc(45deg + 55deg)); }",
+        "div { filter: hue-rotate(calc(0.25turn + 0.25turn)); }",
+        "div { filter: hue-rotate(calc(50grad + 50grad)); }",
+        "div { filter: hue-rotate(calc(0.5rad + 0.5rad)); }"
+    };
+    static const css_unit expected_units[] = {
+        CSS_UNIT_DEG, CSS_UNIT_TURN, CSS_UNIT_GRAD, CSS_UNIT_RAD
+    };
+    static const css_fixed expected_values[] = {
+        FIX(100), FLTTOFIX(0.5), FIX(100), FIX(1)
+    };
+    for (uint32_t i = 0; i < 4; i++) {
+        select_session s;
+        const css_computed_style *style = cascade_div(&s, declarations[i]);
+        const css_computed_filter_list *list = css_computed_filters(style);
+        assert(list != NULL && list->count == 1);
+        assert(list->items[0].type == CSS_FILTER_FUNCTION_HUE_ROTATE);
+        assert(list->items[0].data.value.unit == CSS_UNIT_CALC);
+        css_calc_node *expr = css_computed_style_get_calc(style,
+                (uint32_t)list->items[0].data.value.value);
+        assert(expr != NULL);
+        css_calc_context ctx = make_xgui_context();
+        int32_t result = 0;
+        uint32_t unit = 0;
+        assert(css__calc_evaluate(expr, &ctx, &result, &unit) == CSS_OK);
+        assert(unit == expected_units[i]);
+        assert(result == expected_values[i]);
+        cascade_cleanup(&s);
+    }
+    printf("  PASS: calc angle units survive parse, cascade and compose\n");
+}
+
 static void test_filter_calc_indexes_survive_var_resolution(void)
 {
     printf("TEST: test_filter_calc_indexes_survive_var_resolution\n");
@@ -2511,6 +2547,7 @@ int main(int argc, char **argv)
     test_filter_structured_access();
     test_filter_override_none_and_url();
     test_filter_compose_copies_calc();
+    test_filter_calc_angle_units();
     test_filter_calc_indexes_survive_var_resolution();
     test_filter_defaults_and_invalid_atomicity();
     test_filter_important_and_url_grammar();
