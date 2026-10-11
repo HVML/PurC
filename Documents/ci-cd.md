@@ -7,7 +7,7 @@
 | 项目 | 当前配置 |
 | --- | --- |
 | 入口 | merge request、push 与 web 流水线；已有开放 MR 的分支跳过 push 流水线 |
-| 默认构建 Runner | `magic-runner` |
+| 默认构建 Runner | `hvml-build-test` |
 | AI Review Runner | `ai-review-host`，模板默认值；由在线 Group shell Runner 提供 |
 | 阶段 | `ai-review` → `ai-review-gate` → `check` |
 | AI Review | 通过固定 SHA `1562d6e470665622b101764c2ca2ab9217913302` 引入 `hvml/ai-foundry` 的模板，由 `AF_ENABLE_AI_REVIEW=true` 启用 |
@@ -20,7 +20,7 @@
 
 公共审核作业的模板和实现固定在 `tools/ai-foundry` 子模块；`.gitlab-ci.yml` include ref 必须与子模块 gitlink 一致。项目通过 `.ai-foundry.json` 声明审核上下文、PurC 任务／验证技能和里程碑策略。根工作约定链接公共政策、MR 处理技能和 info Issue 治理技能。现有 `ci/claude_review/` 审核实现已退役，不要恢复第二套模型调用或评论发布流程。
 
-构建作业仍会执行 `sudo -n /usr/bin/cmake --install`，会改变 Runner 安装环境；它不是无副作用的本地验证入口。安装发生在测试之前，测试失败不会回滚安装。`magic-runner` 是共享标签，后续作业不保证运行在同一主机或使用同一安装前缀；当前流水线也没有配置跨项目依赖门禁，下游 xGUI 应等待对应 PurC 提交的 build/test 完成后再构建。测试脚本在未发现测试或查找失败时返回非零，并写共享 `/var/tmp/purc-tests.log`，详见 [开发与验证指南](development-and-validation.md)。
+构建作业仍会执行 `sudo -n /usr/bin/cmake --install`，会改变 Runner 安装环境；它不是无副作用的本地验证入口。安装发生在测试之前，测试失败不会回滚安装。Runner 标签本身不提供主机亲和性，后续作业不保证运行在同一主机或使用同一安装前缀；当前流水线也没有配置跨项目依赖门禁，下游 xGUI 应等待对应 PurC 提交的 build/test 完成后再构建。测试脚本在未发现测试或查找失败时返回非零，并写共享 `/var/tmp/purc-tests.log`，详见 [开发与验证指南](development-and-validation.md)。
 
 ## Foundry 运行配置
 

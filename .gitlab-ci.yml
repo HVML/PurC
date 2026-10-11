@@ -14,7 +14,7 @@ workflow:
 
 default:
   tags:
-    - magic-runner
+    - hvml-build-test
   interruptible: true
   before_script:
     - cmake --version
