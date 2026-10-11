@@ -2203,7 +2203,7 @@ TEST(dvobjs, dvobjs_fs_tempname)
     const char *env = "DVOBJS_TEST_PATH";
     char data_path[PATH_MAX+1];
     test_getpath_from_env_or_rel(data_path, sizeof(data_path),
-        env, "");
+        env, "test_files");
     std::cerr << "env: " << env << "=" << data_path << std::endl;
 
 

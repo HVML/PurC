@@ -25,6 +25,6 @@ description: 在 PurC 仓库实施功能、修复、重构或准备合并请求�
 
 使用 [英文模板](../../../.gitlab/merge_request_templates/Default.md)。标题采用 `type: English summary` 或 `type(scope): English summary`；功能增强用 `feat`，修复用 `fix`，文档用 `docs`，其余按 `refactor`、`test`、`ci`、`build`、`chore` 选择。描述使用英文 Markdown 与真实换行，保留验证和重要限制。范围变化后同步修改标题与正文，创建/更新后核对远端保存结果。提交、推送与发布是否执行取决于当前用户授权。
 
-创建 MR 或更新源码后，按 [自动审核流程](../../../Documents/ci-cd.md#创建或更新-mr-后自动审核) 核对目标项目和最新 SHA，通过 GitLab API 复用或创建 MR 流水线，确认 `ai-review` 作业实际存在并报告状态与链接。不得用本地运行 CI 脚本或普通 push 流水线代替。
+创建 MR 或更新源码后，按 [自动审核流程](../../../Documents/ci-cd.md#创建或更新-mr-后自动审核) 核对目标项目和最新 SHA。MR 事件自动运行 `ai-review-model` 与 `ai-review-publish`；优先复用同 SHA 流水线，检查两个作业及 `.ci-reports/ai-review/` 完整制品。只有自动 MR 流水线确实缺失时才通过 GitLab API 创建 MR 流水线；不得手动创建 build/test 流水线，也不得用普通 push 流水线代替 AI Review。
 
 本项目使用 fork 流程：本地提交推送到 `origin`（`lionel/purc`），通过源 fork 的 MR API 创建指向 `upstream`（`hvml/purc`）`master` 的 MR，再在目标项目运行审核。遵守 [Fork 提交流程](../../../Documents/ci-cd.md#fork-提交与合并路径)，不要按当前分支的 tracking remote 推断 MR 目标，也不要写入 upstream 功能分支。

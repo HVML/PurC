@@ -12,6 +12,7 @@ set(PurC_PRIVATE_INCLUDE_DIRECTORIES
     "${PURC_DIR}"
     "${PURC_DIR}/include"
     "${PurC_DERIVED_SOURCES_DIR}"
+    "${FORWARDING_HEADERS_DIR}"
     "${FORWARDING_HEADERS_DIR}/purc"
 )
 

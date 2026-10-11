@@ -24,6 +24,7 @@
 #define _GNU_SOURCE
 #include "config.h"
 #include "helper.h"
+#include "timezone-file.h"
 
 #include "private/instance.h"
 #include "private/errors.h"
@@ -44,6 +45,7 @@
 #include <spawn.h>
 #include <signal.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 #include <sys/time.h>
 #include <sys/socket.h>
@@ -1270,12 +1272,20 @@ pcdvobjs_get_current_timezone(char *buff, size_t sz_buff)
     const char *timezone;
     char path[PATH_MAX + 1];
 
+    /* This API returns a zoneinfo name, matching timezone_setter's existing
+     * contract. libc POSIX rule strings and arbitrary absolute TZ paths are
+     * not zone names; report them as unknown instead of inventing a name. */
     const char* env_tz = getenv("TZ");
     if (env_tz) {
-        if (env_tz[0] == ':')
-            timezone = env_tz + 1;
+        timezone = env_tz[0] == ':' ? env_tz + 1 : env_tz;
+        /* An empty TZ selects UTC; an unknown name must not masquerade as
+         * a valid zone (posixrules is optional and has different semantics). */
+        if (!*timezone)
+            timezone = "UTC";
         if (!pcdvobjs_is_valid_timezone(timezone)) {
-            timezone = "posixrules";
+            /* This is process/system state, not a setter argument. */
+            purc_set_error(PURC_ERROR_BAD_SYSTEM_CALL);
+            goto failed;
         }
     }
     else {
@@ -1289,9 +1299,8 @@ pcdvobjs_get_current_timezone(char *buff, size_t sz_buff)
             timezone += sizeof(PURC_SYS_TZ_DIR) - 1;
         }
         else {
-            /* XXX: Should we return "UTC" as the default one? */
+            /* An unknown zone name must not be reported as UTC. */
             purc_set_error(PURC_ERROR_BAD_SYSTEM_CALL);
-            purc_log_error("Cannot determine timezone.\n");
             goto failed;
         }
     }
@@ -1332,10 +1341,28 @@ bool pcdvobjs_is_valid_timezone(const char *timezone)
     assert(timezone);
 
     char path[PATH_MAX + 1];
+    if (!pcdvobjs_valid_timezone_expression(timezone) ||
+            !*timezone || timezone[0] == '/') {
+        purc_set_error(PURC_ERROR_INVALID_VALUE);
+        goto failed;
+    }
+    for (const char *part = timezone; *part; ) {
+        const char *slash = strchr(part, '/');
+        size_t len = slash ? (size_t)(slash - part) : strlen(part);
+        if (len == 0 || (len == 1 && part[0] == '.') ||
+                (len == 2 && part[0] == '.' && part[1] == '.')) {
+            purc_set_error(PURC_ERROR_INVALID_VALUE);
+            goto failed;
+        }
+        if (!slash)
+            break;
+        part = slash + 1;
+    }
     if (strlen(timezone) < PATH_MAX - sizeof(PURC_SYS_TZ_DIR)) {
         strcpy(path, PURC_SYS_TZ_DIR);
         strcat(path, timezone);
-        if (access(path, F_OK)) {
+        struct stat st;
+        if (stat(path, &st) || !S_ISREG(st.st_mode)) {
             purc_set_error(PURC_ERROR_INVALID_VALUE);
             goto failed;
         }
@@ -1377,8 +1404,9 @@ timezone_setter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
         goto failed;
 
     char path[PATH_MAX + 1];
+    int global = 0;
     if (nr_args > 1) {
-        int global = -1;
+        global = -1;
         const char *option;
         size_t option_len;
 
@@ -1409,33 +1437,26 @@ timezone_setter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
 
         if (global == -1) {
             if (call_flags & PCVRT_CALL_FLAG_SILENTLY) {
+                /* Preserve the legacy silent local fallback, but do not
+                 * leave the rejected option's error on a successful call. */
                 global = 0;
+                purc_clr_error();
             }
             else {
                 goto failed;
             }
         }
 
-        /* try to change timezone permanently */
-        if (global) {
-
-            if (unlink(PURC_SYS_TZ_FILE) == 0) {
-                if (symlink(PURC_SYS_TZ_FILE, path)) {
-                    purc_set_error(PURC_ERROR_BAD_SYSTEM_CALL);
-                    goto failed;
-                }
-            }
-            else {
-                purc_set_error(PURC_ERROR_ACCESS_DENIED);
-                goto failed;
-            }
-        }
     }
 
-    strcpy(path, ":");
-    strcat(path, timezone);
-    setenv("TZ", path, 1);
-    tzset();
+    char expression[PATH_MAX + 1];
+    snprintf(expression, sizeof(expression), ":%s", timezone);
+    snprintf(path, sizeof(path), "%s%s", PURC_SYS_TZ_DIR, timezone);
+    if (pcdvobjs_commit_timezone(expression, path,
+                global ? PURC_SYS_TZ_FILE : NULL)) {
+        purc_set_error(pcdvobjs_timezone_error(errno));
+        goto failed;
+    }
 
     // broadcast "change:env" event
     broadcast_event(root, MSG_TYPE_CHANGE, MSG_SUB_TYPE_ENV,

@@ -26,6 +26,7 @@
 
 #include "config.h"
 #include "helper.h"
+#include "timezone-file.h"
 
 #include "private/instance.h"
 #include "private/errors.h"
@@ -37,6 +38,7 @@
 #include "purc-version.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <time.h>
 #include <math.h>
 #include <sys/time.h>
@@ -149,56 +151,89 @@ static const char *timeformats[] = {
     _TF_w3c,
 };
 
-static char *set_tz(const char *timezone)
+/* DATETIME preserves libc TZ expressions in broken-down time objects.
+ * Explicit timezone arguments still use the zoneinfo-name validator. */
+struct timezone_state {
+    char *previous;
+    bool changed;
+};
+
+static bool set_tz(const char *timezone, struct timezone_state *state)
 {
-    char *tz_old = NULL;
-
-    if (timezone) {
-        char *env = getenv("TZ");
-        if (env)
-            tz_old = strdup(env);
-
-        if (env == NULL || strcmp(env, timezone)) {
-            /* change timezone temporarily. */
-            char new_timezone[strlen(timezone) + 2];
-            strcpy(new_timezone, ":");
-            strcat(new_timezone, timezone);
-            setenv("TZ", new_timezone, 1);
-            tzset();
-        }
+    state->previous = NULL;
+    state->changed = false;
+    if (!timezone)
+        return true;
+    if (!pcdvobjs_valid_timezone_expression(timezone)) {
+        purc_set_error(PURC_ERROR_INVALID_VALUE);
+        return false;
     }
 
-    return tz_old;
-}
-
-static void unset_tz(char *tz_old)
-{
-    if (tz_old) {
-        if (strcmp(getenv("TZ"), tz_old)) {
-            // restore old timezone.
-            setenv("TZ", tz_old, 1);
-            tzset();
-        }
-        free(tz_old);
+    const char *env = getenv("TZ");
+    if (env && strcmp(env, timezone) == 0)
+        return true;
+    if (env && !(state->previous = strdup(env))) {
+        purc_set_error(PURC_ERROR_OUT_OF_MEMORY);
+        return false;
     }
+    if (setenv("TZ", timezone, 1)) {
+        free(state->previous);
+        state->previous = NULL;
+        purc_set_error(PURC_ERROR_BAD_SYSTEM_CALL);
+        return false;
+    }
+    state->changed = true;
+    tzset();
+    return true;
 }
 
-static void get_local_broken_down_time(struct tm *result,
+static bool unset_tz(struct timezone_state *state)
+{
+    int result = 0;
+    if (state->changed) {
+        result = state->previous ? setenv("TZ", state->previous, 1) : unsetenv("TZ");
+        tzset();
+    }
+    free(state->previous);
+    state->previous = NULL;
+    state->changed = false;
+    if (result) {
+        purc_set_error(PURC_ERROR_BAD_SYSTEM_CALL);
+        purc_log_error("Cannot restore process timezone.\n");
+        return false;
+    }
+    return true;
+}
+
+static bool get_local_broken_down_time(struct tm *result,
         time_t sec, const char *timezone)
 {
-    char *tz_old = set_tz(timezone);
-    localtime_r(&sec, result);
-    unset_tz(tz_old);
+    struct timezone_state state;
+    if (!set_tz(timezone, &state))
+        return false;
+    bool ok = localtime_r(&sec, result) != NULL;
+    if (!ok)
+        purc_set_error(PURC_ERROR_INVALID_VALUE);
+    if (!unset_tz(&state))
+        return false;
+    return ok;
 }
 
-static time_t get_time_from_broken_down_time(struct tm *tm,
-        const char *timezone)
+/* Use an exclusive power-of-two upper bound: on platforms where long
+ * double is double, converting INT64_MAX to floating point rounds upward. */
+static bool time_value_to_timeval(long double value, struct timeval *tv)
 {
-    char *tz_old = set_tz(timezone);
-    time_t t = mktime(tm);
-    unset_tz(tz_old);
-
-    return t;
+    bool is_signed = (time_t)-1 < (time_t)0;
+    int bits = sizeof(time_t) * CHAR_BIT - (is_signed ? 1 : 0);
+    long double upper = ldexpl(1.0L, bits);
+    long double seconds = floorl(value);
+    if (!isfinite(value) || seconds < (is_signed ? -upper : 0) || seconds >= upper) {
+        purc_set_error(PURC_ERROR_INVALID_VALUE);
+        return false;
+    }
+    tv->tv_sec = (time_t)seconds;
+    tv->tv_usec = (suseconds_t)((value - seconds) * 1000000.0L);
+    return true;
 }
 
 #define DEF_LEN_ABBR_NAME       32
@@ -472,6 +507,10 @@ format_broken_down_time(const char *timeformat, const struct tm *tm,
     size_t max;
     char *result = NULL;
 
+    if (!*timeformat) {
+        purc_set_error(PURC_ERROR_INVALID_VALUE);
+        return PURC_VARIANT_INVALID;
+    }
     max = estimate_buffer_size(timeformat);
 
     result = malloc(max + 1);
@@ -480,14 +519,23 @@ format_broken_down_time(const char *timeformat, const struct tm *tm,
         return PURC_VARIANT_INVALID;
     }
 
-    char *tz_old = set_tz(timezone);
-    if (strftime(result, max, timeformat, tm) == 0) {
+    struct timezone_state state;
+    if (!set_tz(timezone, &state)) {
+        free(result);
+        return PURC_VARIANT_INVALID;
+    }
+    size_t written = strftime(result, max, timeformat, tm);
+    if (!unset_tz(&state)) {
+        free(result);
+        return PURC_VARIANT_INVALID;
+    }
+    if (written == 0) {
+        free(result);
         // should not occur.
         PC_ERROR("Too small buffer to format time\n");
         purc_set_error(PURC_ERROR_TOO_SMALL_BUFF);
         return PURC_VARIANT_INVALID;
     }
-    unset_tz(tz_old);
 
     /* replace {m}, and {+/-HHMM:} here */
 #ifndef NDEBUG
@@ -552,11 +600,16 @@ format_time(const char *timeformat, const struct timeval *tv,
     /* check if use UTC */
     if (strncmp(timeformat, PURC_TFORMAT_PREFIX_UTC,
                 sizeof(PURC_TFORMAT_PREFIX_UTC) - 1) == 0) {
-        gmtime_r(&tv->tv_sec, &tm);
+        if (!gmtime_r(&tv->tv_sec, &tm)) {
+            purc_set_error(PURC_ERROR_INVALID_VALUE);
+            return PURC_VARIANT_INVALID;
+        }
         timeformat += sizeof(PURC_TFORMAT_PREFIX_UTC) - 1;
+        timezone = PURC_TIMEZONE_UTC;
     }
     else {
-        get_local_broken_down_time(&tm, tv->tv_sec, timezone);
+        if (!get_local_broken_down_time(&tm, tv->tv_sec, timezone))
+            return PURC_VARIANT_INVALID;
     }
 
     return format_broken_down_time(timeformat, &tm, tv->tv_usec, timezone);
@@ -608,20 +661,14 @@ time_prt_getter(purc_variant_t root,
                 gettimeofday(&tv, NULL);
             }
             else {
-                long double time_d, sec_d, usec_d;
+                long double time_d;
                 if (!purc_variant_cast_to_longdouble(argv[1], &time_d, false)) {
                     purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
                     goto failed;
                 }
 
-                if (isinf(time_d) || isnan(time_d)) {
-                    purc_set_error(PURC_ERROR_INVALID_VALUE);
+                if (!time_value_to_timeval(time_d, &tv))
                     goto failed;
-                }
-
-                usec_d = modfl(time_d, &sec_d);
-                tv.tv_sec = (time_t)sec_d;
-                tv.tv_usec = (suseconds_t)(usec_d * 1000000.0);
             }
         }
         else {
@@ -635,6 +682,8 @@ time_prt_getter(purc_variant_t root,
                 goto failed;
             }
 
+            if (tz[0] == ':')
+                tz++;
             if (!pcdvobjs_is_valid_timezone(tz)) {
                 goto failed;
             }
@@ -643,7 +692,10 @@ time_prt_getter(purc_variant_t root,
         }
     }
 
-    return format_time(timeformat, &tv, timezone);
+    purc_variant_t result = format_time(timeformat, &tv, timezone);
+    if (result == PURC_VARIANT_INVALID)
+        goto failed;
+    return result;
 
 failed:
     if (call_flags & PCVRT_CALL_FLAG_SILENTLY)
@@ -658,12 +710,22 @@ make_broken_down_time(const struct tm *tm, suseconds_t usec,
     purc_variant_t retv = PURC_VARIANT_INVALID;
     purc_variant_t val = PURC_VARIANT_INVALID;
 
-    char buff[MAX_LEN_TIMEZONE];
+    char name[MAX_LEN_TIMEZONE];
     if (timezone == NULL) {
-        if (!pcdvobjs_get_current_timezone(buff, sizeof(buff))) {
-            goto fatal;
+        int saved_error = purc_get_last_error();
+        if (pcdvobjs_get_current_timezone(name, sizeof(name)))
+            timezone = name;
+        else {
+            /* No zoneinfo name exists for some valid libc expressions. */
+            purc_set_error(saved_error);
+            timezone = getenv("TZ");
+            if (!timezone)
+                timezone = ":" PURC_SYS_TZ_FILE;
         }
-        timezone = buff;
+    }
+    if (!pcdvobjs_valid_timezone_expression(timezone)) {
+        purc_set_error(PURC_ERROR_INVALID_VALUE);
+        goto fatal;
     }
 
     retv = purc_variant_make_object(0, PURC_VARIANT_INVALID,
@@ -869,25 +931,25 @@ utctime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
         gettimeofday(&tv, NULL);
     }
     else {
-        long double time_d, sec_d, usec_d;
+        long double time_d;
         if (!purc_variant_cast_to_longdouble(argv[0], &time_d, false)) {
             purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
             goto failed;
         }
 
-        if (isinf(time_d) || isnan(time_d)) {
-            purc_set_error(PURC_ERROR_INVALID_VALUE);
+        if (!time_value_to_timeval(time_d, &tv))
             goto failed;
-        }
-
-        usec_d = modfl(time_d, &sec_d);
-        tv.tv_sec = (time_t)sec_d;
-        tv.tv_usec = (suseconds_t)(usec_d * 1000000.0);
     }
 
     struct tm result;
-    gmtime_r(&tv.tv_sec, &result);
-    return make_broken_down_time(&result, tv.tv_usec, PURC_TIMEZONE_UTC);
+    if (!gmtime_r(&tv.tv_sec, &result)) {
+        purc_set_error(PURC_ERROR_INVALID_VALUE);
+        goto failed;
+    }
+    purc_variant_t value = make_broken_down_time(&result, tv.tv_usec, PURC_TIMEZONE_UTC);
+    if (value == PURC_VARIANT_INVALID)
+        goto failed;
+    return value;
 
 failed:
     if (call_flags & PCVRT_CALL_FLAG_SILENTLY)
@@ -908,20 +970,14 @@ localtime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
         gettimeofday(&tv, NULL);
     }
     else {
-        long double time_d, sec_d, usec_d;
+        long double time_d;
         if (!purc_variant_cast_to_longdouble(argv[0], &time_d, false)) {
             purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
             goto failed;
         }
 
-        if (isinf(time_d) || isnan(time_d)) {
-            purc_set_error(PURC_ERROR_INVALID_VALUE);
+        if (!time_value_to_timeval(time_d, &tv))
             goto failed;
-        }
-
-        usec_d = modfl(time_d, &sec_d);
-        tv.tv_sec = (time_t)sec_d;
-        tv.tv_usec = (suseconds_t)(usec_d * 1000000.0);
     }
 
     if (nr_args > 1) {
@@ -931,6 +987,8 @@ localtime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
             goto failed;
         }
 
+        if (tz[0] == ':')
+            tz++;
         if (!pcdvobjs_is_valid_timezone(tz)) {
             goto failed;
         }
@@ -939,8 +997,12 @@ localtime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
     }
 
     struct tm result;
-    get_local_broken_down_time(&result, tv.tv_sec, timezone);
-    return make_broken_down_time(&result, tv.tv_usec, timezone);
+    if (!get_local_broken_down_time(&result, tv.tv_sec, timezone))
+        goto failed;
+    purc_variant_t value = make_broken_down_time(&result, tv.tv_usec, timezone);
+    if (value == PURC_VARIANT_INVALID)
+        goto failed;
+    return value;
 
 failed:
     if (call_flags & PCVRT_CALL_FLAG_SILENTLY)
@@ -972,20 +1034,14 @@ fmttime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
         gettimeofday(&tv, NULL);
     }
     else {
-        long double time_d, sec_d, usec_d;
+        long double time_d;
         if (!purc_variant_cast_to_longdouble(argv[1], &time_d, false)) {
             purc_set_error(PURC_ERROR_WRONG_DATA_TYPE);
             goto failed;
         }
 
-        if (isinf(time_d) || isnan(time_d)) {
-            purc_set_error(PURC_ERROR_INVALID_VALUE);
+        if (!time_value_to_timeval(time_d, &tv))
             goto failed;
-        }
-
-        usec_d = modfl(time_d, &sec_d);
-        tv.tv_sec = (time_t)sec_d;
-        tv.tv_usec = (suseconds_t)(usec_d * 1000000.0);
     }
 
     if (nr_args > 2) {
@@ -995,6 +1051,8 @@ fmttime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
             goto failed;
         }
 
+        if (tz[0] == ':')
+            tz++;
         if (!pcdvobjs_is_valid_timezone(tz)) {
             goto failed;
         }
@@ -1002,7 +1060,10 @@ fmttime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
         timezone = tz;
     }
 
-    return format_time(timeformat, &tv, timezone);
+    purc_variant_t result = format_time(timeformat, &tv, timezone);
+    if (result == PURC_VARIANT_INVALID)
+        goto failed;
+    return result;
 
 failed:
     if (call_flags & PCVRT_CALL_FLAG_SILENTLY)
@@ -1011,7 +1072,8 @@ failed:
 }
 
 static const char *
-get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
+get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec,
+        time_t *seconds)
 {
     const char *timezone;
     double number;
@@ -1029,15 +1091,12 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if ((timezone = purc_variant_get_string_const(val)) == NULL) {
         goto failed;
     }
-    if (!pcdvobjs_is_valid_timezone(timezone)) {
-        goto failed;
-    }
 
     val = purc_variant_object_get_by_ckey_ex(bdtime, _KN_usec, true);
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 0 || number > 999999.0) {
         goto failed;
     }
@@ -1047,7 +1106,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 0 || number > 60.0) {
         goto failed;
     }
@@ -1057,7 +1116,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 0 || number > 59.0) {
         goto failed;
     }
@@ -1067,7 +1126,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 0 || number > 23.0) {
         goto failed;
     }
@@ -1077,7 +1136,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 1.0 || number > 31.0) {
         goto failed;
     }
@@ -1087,7 +1146,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 0 || number > 11.0) {
         goto failed;
     }
@@ -1097,7 +1156,8 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false)) {
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
+            number < INT_MIN + 1900.0 || number > INT_MAX - 1900.0 || number != floor(number)) {
         goto failed;
     }
     tm->tm_year = (int)number;
@@ -1106,7 +1166,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 0 || number > 6.0) {
         goto failed;
     }
@@ -1116,7 +1176,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false) ||
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number) ||
             number < 0 || number > 365.0) {
         goto failed;
     }
@@ -1126,7 +1186,7 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (val == PURC_VARIANT_INVALID) {
         goto failed;
     }
-    if (!purc_variant_cast_to_number(val, &number, false)) {
+    if (!purc_variant_cast_to_number(val, &number, false) || !isfinite(number)) {
         goto failed;
     }
     if (number == 0)
@@ -1136,10 +1196,18 @@ get_broken_down_time(purc_variant_t bdtime, struct tm *tm, suseconds_t *usec)
     if (number < 0)
         tm->tm_isdst = -1;
 
-    char *tz_old = set_tz(timezone);
+    struct timezone_state state;
+    if (!set_tz(timezone, &state))
+        return NULL;
+    errno = 0;
     time_t t = mktime(tm);
-    localtime_r(&t, tm);
-    unset_tz(tz_old);
+    bool ok = !(t == (time_t)-1 && errno) && localtime_r(&t, tm) != NULL;
+    if (!unset_tz(&state))
+        return NULL;
+    if (!ok)
+        goto failed;
+    if (seconds)
+        *seconds = t;
 
     return timezone;
 
@@ -1172,15 +1240,12 @@ fmtbdtime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
     if (purc_variant_is_null(argv[1])) {
         struct timeval tv;
         gettimeofday(&tv, NULL);
-        get_local_broken_down_time(&tm, tv.tv_sec, NULL);
+        if (!get_local_broken_down_time(&tm, tv.tv_sec, NULL))
+            goto failed;
         usec = tv.tv_usec;
     }
     else {
-        if ((timezone = get_broken_down_time(argv[1], &tm, &usec)) == NULL) {
-            goto failed;
-        }
-
-        if (!pcdvobjs_is_valid_timezone(timezone)) {
+        if ((timezone = get_broken_down_time(argv[1], &tm, &usec, NULL)) == NULL) {
             goto failed;
         }
     }
@@ -1189,8 +1254,12 @@ fmtbdtime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
     if (strncmp(timeformat, PURC_TFORMAT_PREFIX_UTC,
                 sizeof(PURC_TFORMAT_PREFIX_UTC) - 1) == 0) {
         timeformat += sizeof(PURC_TFORMAT_PREFIX_UTC) - 1;
+        timezone = PURC_TIMEZONE_UTC;
     }
-    return format_broken_down_time(timeformat, &tm, usec, timezone);
+    purc_variant_t result = format_broken_down_time(timeformat, &tm, usec, timezone);
+    if (result == PURC_VARIANT_INVALID)
+        goto failed;
+    return result;
 
 failed:
     if (call_flags & PCVRT_CALL_FLAG_SILENTLY)
@@ -1206,24 +1275,14 @@ mktime_getter(purc_variant_t root, size_t nr_args, purc_variant_t *argv,
 
     struct tm tm;
     suseconds_t usec;
-    const char *timezone = NULL;
+    time_t result;
 
     if (nr_args == 0) {
         purc_set_error(PURC_ERROR_ARGUMENT_MISSED);
         goto failed;
     }
 
-    if ((timezone = get_broken_down_time(argv[0], &tm, &usec)) == NULL) {
-        goto failed;
-    }
-
-    if (!pcdvobjs_is_valid_timezone(timezone)) {
-        goto failed;
-    }
-
-    time_t result = get_time_from_broken_down_time(&tm, timezone);
-    if (result == -1) {
-        purc_set_error(PURC_ERROR_INVALID_VALUE);
+    if (get_broken_down_time(argv[0], &tm, &usec, &result) == NULL) {
         goto failed;
     }
 

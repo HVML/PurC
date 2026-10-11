@@ -117,6 +117,19 @@ $ sudo apt install libsoup-3.0-dev libgcrypt20-dev libgpg-error-dev libicu-dev l
 
 在获取了 PurC 源代码之后，你可以切换到源代码树的根目录，使用下面的命令行来构建和安装 PurC:
 
+`tools/ai-foundry` 子模块仅供 GitLab AI Review 作业使用，普通本地或外部 PurC 构建不需要它。克隆时不要使用 `--recurse-submodules`。有读取权限且需要查看审核政策或运行接入检查的维护者可单独初始化；没有权限的用户应保持子模块未初始化：
+
+```console
+$ git clone https://github.com/HVML/PurC.git
+```
+
+```console
+$ cd PurC
+$ git submodule update --init tools/ai-foundry
+```
+
+普通构建无需初始化 internal 子模块；没有读取权限时也不要初始化。在原始仓库中运行 fork MR 流水线会使用原始仓库的 CI 变量，只能对可信任的 fork 变更执行。触发前请阅读 [CI/CD 指南](Documents/ci-cd.md#foundry-运行配置)。
+
 ```
 $ cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPORT=Linux -B build && cmake --build build && sudo cmake --install build
 ```

@@ -31,13 +31,11 @@ _deps
 # test
 test/rwstream/test_rwstream
 
-# Never vendor host-specific output captured while updating AI review tooling.
-ci/claude_review/opt/
-/claude_raw.json
-/findings.json
-/review.diff
-/review-range.txt
-/claude_*.log
-/claude_stream.jsonl
-/claude_tool_audit.log
-/container_debug.log
+# AI Foundry review reports and model output are local/CI artifacts.
+.ci-reports/ai-review/
+
+# Local credentials; keep only placeholder templates trackable.
+/.env
+/.env.*
+!/.env.example
+!/.env.sample

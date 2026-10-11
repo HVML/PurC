@@ -30,12 +30,19 @@
 | 代码审查与回归分析 | [purc-code-review](.agents/skills/purc-code-review/SKILL.md) |
 | 检查选择、执行与失败分析 | [purc-validation](.agents/skills/purc-validation/SKILL.md) |
 
+## 公共 AI Review
+
+- [AI Review 政策](tools/ai-foundry/policies/ai-review.md)
+- [MR 评审处理](tools/ai-foundry/skills/engineering-mr-review/SKILL.md)
+- [info Issue 治理](tools/ai-foundry/skills/ai-review-info-triage/SKILL.md)
+- Markdown 审核意见同样按公共 AI Review 政策处置：`minor` 及以上会阻断门禁，须修复；`info` 按普通模式的剩余信息治理规则处理，不以“纯文档”为由绕过门禁。
+
 ## 文档与合并请求
 
 新文档放在现有 `Documents/`，使用小写英文与连字符命名；`AGENTS.md`、`AI-CONTEXT.md`、`README.md`、`SKILL.md` 等约定文件名除外。
 
 沿用参考工程的 MR 约定：标题和描述使用英文，标题使用 Conventional Commits 前缀（如 `fix(variant): ...`、`docs: ...`），功能增强用 `feat:`。使用 [MR 模板](.gitlab/merge_request_templates/Default.md)，保留真实换行、验证结果和重要限制。创建或更新后核对远端保存的标题与正文；无法核验时明确说明。日常沟通和仓库文档可以使用中文。
 
-创建 MR 或更新源码提交后，必须按 [自动审核流程](Documents/ci-cd.md#创建或更新-mr-后自动审核) 通过 GitLab API 触发并核验原始目标项目的 `ai-review` 作业；复用同提交的已有审核，报告真实状态与链接。
+创建 MR 或更新源码提交后，必须按 [自动审核流程](Documents/ci-cd.md#创建或更新-mr-后自动审核) 通过 GitLab API 核验原始目标项目的 MR 流水线。MR 事件自动运行 `ai-review-model` 和 `ai-review-publish`；复用同 SHA 的已有流水线，并检查两个作业及 `.ci-reports/ai-review/` 完整制品。只有自动 MR 流水线确实缺失时才通过 API 创建 MR 流水线；不得手动创建 build/test 流水线。
 
 MR 固定从 `origin`（`lionel/purc`）源分支提交到 `upstream`（`hvml/purc`）的 `master`。本地改动先提交并推送 fork，不在原始仓库创建功能分支。完整路径见 [Fork 提交流程](Documents/ci-cd.md#fork-提交与合并路径)。

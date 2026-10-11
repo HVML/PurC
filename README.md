@@ -130,6 +130,19 @@ We assume that you are using Linux.
 After fetching the source of PurC, you can change to the root of the source tree,
       and use the following command line to build and install PurC:
 
+The `tools/ai-foundry` submodule is used only by the GitLab AI Review jobs; a normal local or external PurC build does not need it. Clone without `--recurse-submodules`. Maintainers who have access and need the review policies or integration checks can initialize it explicitly; users without access should leave it uninitialized:
+
+```console
+$ git clone https://github.com/HVML/PurC.git
+```
+
+```console
+$ cd PurC
+$ git submodule update --init tools/ai-foundry
+```
+
+Do not initialize the internal submodule for a normal build or without read access. Fork merge request pipelines that run in the parent project use the parent project's CI variables; only trusted fork changes should be run there. See [CI/CD guidance](Documents/ci-cd.md#foundry-运行配置) before triggering one.
+
 ```
 $ cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPORT=Linux -B build && cmake --build build && sudo cmake --install build
 ```

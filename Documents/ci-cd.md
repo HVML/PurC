@@ -1,65 +1,59 @@
 # PurC CI/CD 指南
 
-核对日期：2026-09-12。事实来源是根目录 [.gitlab-ci.yml](../.gitlab-ci.yml)，本文件不表示远程流水线已经通过，复用既有 AI 审查作业。
+核对日期：2026-10-10。事实来源为根目录 `.gitlab-ci.yml`、公共 AI Foundry 固定提交 `1562d6e470665622b101764c2ca2ab9217913302` 的模板及 GitLab API 读回结果。此处描述配置与权限，不代替某个提交的流水线结果。
 
-## 当前行为
+## 流水线行为
 
 | 项目 | 当前配置 |
 | --- | --- |
-| 入口 | merge request、push 与 web 流水线；已有开放 MR 的分支跳过 push 流水线，没有开放 MR 时 push 触发构建/测试 |
-| 默认 Runner 标签 | `magic-runner` |
-| AI 审核 Runner 标签 | `e530c-runner` |
-| 阶段 | `ai-review` → `build` → `test` |
-| 默认构建 | `build-ci`、`PORT=Linux`、`RelWithDebInfo` |
-| AI 审查 | 所有 MR（含文档与技能变更）均运行，`allow_failure: true` |
-| 构建 | MR 跳过；其他允许的流水线执行配置、构建和 `sudo -n /usr/bin/cmake --install` |
-| 测试 | MR 跳过；进入构建目录执行 `SHOW_STDERR=1 ./run_all_tests.sh` |
-| 工作区 | `GIT_CLEAN_FLAGS: none`，不能假定每次都是全新构建 |
+| 入口 | merge request、push 与 web 流水线；已有开放 MR 的分支跳过 push 流水线 |
+| 默认构建 Runner | `magic-runner` |
+| AI Review Runner | `ai-review-host`，模板默认值；由在线 Group shell Runner 提供 |
+| 阶段 | `ai-review` → `ai-review-gate` → `check` |
+| AI Review | 通过固定 SHA `1562d6e470665622b101764c2ca2ab9217913302` 引入 `hvml/ai-foundry` 的模板，由 `AF_ENABLE_AI_REVIEW=true` 启用 |
+| MR 构建与测试 | 跳过；MR 流水线执行模型审核和发布／门禁 |
+| 普通 push 构建 | 无开放 MR 时运行 `build:purc`，配置、编译并执行系统安装，然后由 `test:purc` 测试 |
+| 构建目录 | `build-ci`、`PORT=Linux`、`RelWithDebInfo` |
+| 工作区复用 | `GIT_STRATEGY: fetch`、`GIT_CLEAN_FLAGS: none`；Runner 可能复用 `build-ci`，不能假定每次都是全新工作区。判读 CI 证据时需核对实际提交、构建输出与测试所用的 `test_*` 可执行文件是否来自当前构建。|
 
-因此 MR 流水线成功不代表 C/C++ 构建和测试已通过，AI 审查也不是强制质量门禁。构建作业具有系统安装副作用，不能作为普通本地验证脚本直接照搬。当前没有独立的发布/部署阶段，但已有安装步骤会改变 Runner 环境。
+`build:purc` 与 `test:purc` 都位于 `check` 阶段；`test:purc` 通过 `needs: [build:purc]` 保持在构建完成后运行。此阶段名符合 Foundry 接入约定，审核门禁仍先于质量作业。
 
-有开放 MR 时，push 流水线被跳过，MR 流水线只执行 ai-review；
-没有开放 MR 时，push 执行 build/test。手动 web 流水线规则保持不变。
-下游 xGUI 应在对应 PurC 提交的 build/test 完成后再构建；仅有 MR
-审核成功不能证明依赖已更新。当前安装发生在 build 作业中、测试之前，
-失败的测试不会回滚安装。共享标签不保证未来作业位于同一主机，需核对
-Runner manager/system ID 与安装前缀；当前配置并非跨项目依赖门禁。
+公共审核作业的模板和实现固定在 `tools/ai-foundry` 子模块；`.gitlab-ci.yml` include ref 必须与子模块 gitlink 一致。项目通过 `.ai-foundry.json` 声明审核上下文、PurC 任务／验证技能和里程碑策略。根工作约定链接公共政策、MR 处理技能和 info Issue 治理技能。现有 `ci/claude_review/` 审核实现已退役，不要恢复第二套模型调用或评论发布流程。
 
-## 调查与报告
+构建作业仍会执行 `sudo -n /usr/bin/cmake --install`，会改变 Runner 安装环境；它不是无副作用的本地验证入口。安装发生在测试之前，测试失败不会回滚安装。`magic-runner` 是共享标签，后续作业不保证运行在同一主机或使用同一安装前缀；当前流水线也没有配置跨项目依赖门禁，下游 xGUI 应等待对应 PurC 提交的 build/test 完成后再构建。测试脚本在未发现测试或查找失败时返回非零，并写共享 `/var/tmp/purc-tests.log`，详见 [开发与验证指南](development-and-validation.md)。
 
-核对项目、提交 SHA、流水线来源、作业状态与实际测试数量；区分未触发、跳过、允许失败和通过。测试脚本零用例及共享日志限制见 [验证指南](development-and-validation.md)。本地检查不能替代对应提交的远程结果。
+## Foundry 运行配置
 
-AI 审查代码内嵌在 `ci/claude_review/`，运行时仍依赖审核容器镜像和 CI 专用变量；不得提交仓库令牌、个人设备配置或环境锁文件。读取日志与制品时只提取必要诊断，令牌和原始敏感内容不进入报告。
+- `AF_ENABLE_AI_REVIEW=true` 已配置在上游项目 `hvml/purc`（项目 163），以便 MR 事件运行公共审核门禁。
+- Group 24 提供模型地址、模型标识及审核令牌；Group `CC_AI_REVIEW_GITLAB_TOKEN` 为 masked。项目专用发布令牌也必须保持 masked。
+- Group 未设置 `AF_RUNNER_TAG` 时，公共模板默认使用 `ai-review-host`。启用前应通过 API 核验至少一个具有此标签的 Runner 在线；当前 Runner 19、28 在线且具有该标签。
+- `AF_CLAUDE_VERSION` 可选，不在消费项目安装或升级 Runner 工具。
+- 凭据边界须按 GitLab 版本核验：GitLab CE 的 Group 变量只能使用 `*` 环境作用域，模型与发布审核作业都会收到 Group 凭据；`Masked` 只遮蔽日志，不能阻止 CI 作业读取变量。2026-10-10 的 GitLab API 元数据读回显示 Group 24 的四个变量作用域均为 `*`，模型与发布令牌虽为 masked，均未设为 protected；项目 163 的重复变量也未设为 protected。API 核验只读取变量名称与属性，未读取令牌值或验证令牌权限。GitLab 文档说明父项目运行 fork MR 流水线时 CI 变量会提供给流水线，而 fork MR 无法访问 protected 变量；因此不能把 masked 当作安全边界，也不能在未重新设计审核凭据传递前盲目把令牌改为 protected。只允许对可信任的 fork MR 在目标项目运行带凭据的流水线；运行前审阅 MR 的 CI 配置，未经信任的 fork 不得触发父项目流水线。发布令牌应使用专用自动化身份并仅授予所需 API 权限，具体配置见 [Foundry 集成指南](../tools/ai-foundry/docs/integration.md) 与 [GitLab CI/CD 变量保护说明](https://docs.gitlab.com/ci/variables/#protect-a-cicd-variable) 及 [fork MR 流水线说明](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#run-pipelines-in-the-parent-project)。
+- `ai-review-host` 必须运行在专用主机与专用操作系统账号下，不得与部署账号或生产配置共用。同一 UID 的并发作业可以读取彼此的文件与进程，Shell Runner 不构成 OS 沙箱。主机应预装 Git、Python 3.11+ 与 Claude CLI；从 4 并发开始，完成真实作业验收后再考虑提高到 8。GitLab API 可核验 Runner 在线状态和标签，但不能证明操作系统账号、生产凭据隔离或主机并发设置；这些部署属性需由 Runner 管理员核验。具体要求见 [Foundry 集成指南](../tools/ai-foundry/docs/integration.md) 与 [执行架构说明](../tools/ai-foundry/docs/architecture.md)。
+- AI Foundry 项目为 internal。只有目标项目 163 的 MR 审核作业会检出 pinned submodule，因此需要项目 163 在 Foundry job-token allowlist 中；已通过 API 核验。个人 fork 255 的 push build/test 使用全局 `GIT_SUBMODULE_STRATEGY: none`，不会检出子模块，也不需要该 allowlist。所有流水线解析 `include:project` 时，触发用户仍须具备 Foundry 项目读取权限。
+- 上游项目必须启用 fork MR 流水线在父项目运行，并满足 GitLab 对 fork 所有者触发父项目流水线的权限要求；项目 163 的 `ci_allow_fork_pipelines_to_run_in_parent_project` 已通过 API 核验为 `true`。变更 fork 或项目设置后，重新读取该属性及精确 head 的流水线，确认流水线归属项目 163、来源为 `merge_request_event` 且事件类型为 `detached`；若流水线落在源 fork，不能把上游没有审核作业视为门禁通过。
+- 审核实现要求 detached MR pipeline（`CI_MERGE_REQUEST_EVENT_TYPE=detached`）；合并结果流水线或 merge train 会使审核作业失败并阻断门禁。当前 MR 的已核验流水线为 detached；启用其他 MR 流水线类型前，须先确认公共模板支持该事件类型。
+- AI Foundry 是 internal 子模块，普通本地构建和外部打包不需要它；无读取权限时应非递归克隆且不要初始化该子模块，例如 `git clone https://github.com/HVML/PurC.git`。有权限的维护者如需查看上述政策或运行接入检查，在仓库根执行 `git submodule update --init tools/ai-foundry`。当前仓库 CI 只有目标项目的 AI Review 作业递归检出 Foundry；普通 fork push build/test 使用 `GIT_SUBMODULE_STRATEGY: none`，本仓库没有其它递归子模块的打包或镜像作业。其他 CI 项目如需检出该子模块，必须先授予 Foundry 读取权限并加入对应 job-token allowlist；不要把项目 163/255 的授权推定为对其他项目或账号有效。
+- 源 fork `lionel/purc`（项目 255）的 MR 目标是 `hvml/purc`（项目 163）`master`。审核由目标项目承载的跨仓库 MR 流水线运行；fork 的普通 push 构建不能替代目标项目的 AI Review。
 
-## 后续改进方向
+## 调查和审核核验
 
-后续 CI 任务可按需求增加 MR 构建/测试、零测试失败检查、隔离安装前缀、每作业独立日志、依赖与镜像固定版本，以及 Darwin 验证。上述是尚未实施的方向，不属于当前 harness 的自动检查能力；实施时需要核对 Runner 环境和已有安装依赖。
+核对 MR 的目标项目、IID 和当前 head SHA，再通过 GitLab API 查询目标项目该 SHA 的 MR 流水线与所有 AI 作业。已有相同 SHA 的成功或运行中审核应复用。公共模板模型与发布作业均为阻断作业；需分别核验模型、发布／门禁状态及完整 findings。MR 阶段跳过 build/test，因此审核通过不代表解释器构建或测试已运行。
 
+更新 Foundry 固定版本时，在同一次提交中同时更新 `tools/ai-foundry` gitlink 与 `.gitlab-ci.yml` include ref；先初始化子模块，再从仓库根运行 `python3 tools/ai-foundry/scripts/check-integration.py` 核验二者一致。该脚本需要完整 Git 元数据；CI 的 `--ci` 模式还会核对 `CI_COMMIT_SHA`。检查失败时按报错定位 pin、include 或工作区提交不一致后再提交。
+
+创建或更新 MR 源提交后，应核验源分支位于个人 fork、push URL 与 fork 身份一致，并在目标项目复用／核验由该提交触发的 MR 流水线。使用 GitLab API，不操作浏览器，也不手动创建 build/test 流水线。读取本地根 `.env` 时仅解析所需键；该文件已由 `.gitignore` 忽略，仍不得暂存、提交或输出其中凭据。
+
+新 MR 标题和描述为英文，使用 [MR 模板](../.gitlab/merge_request_templates/Default.md)，标题采用 Conventional Commits；讨论回复中文。普通模式按公共政策处理 findings 与剩余 info Issue；`AI Review: strict` 模式要求完整 findings 为空且不登记新 info。Markdown 审核意见同样按公共政策处置：`minor` 及以上会阻断门禁，须修复；`info` 按普通模式的剩余信息治理规则处理，不以“纯文档”为由绕过门禁。
 
 ## Fork 提交与合并路径
 
-本项目固定使用 `origin`（fork：`lionel/purc`）作为源仓库，`upstream`（原始仓库：`hvml/purc`）的 `master` 作为 MR 目标。当前本地分支跟踪哪个 remote 不能替代该约定；不在 upstream 新建功能分支，不向当前跟踪分支默认提 MR。
+源分支只推送到个人 fork `lionel/purc`（项目 255），目标为原始仓库 `hvml/purc`（项目 163）的 `master`。先核验实际 push URL、源分支与目标仓库身份，再通过 GitLab API 从源 fork 项目创建跨项目 MR；绝不在原始仓库创建源分支。更新现有 MR 时保留其源／目标身份，不另建重复 MR。MR 标题和描述用英文，标题采用 Conventional Commits 并遵循 [模板](../.gitlab/merge_request_templates/Default.md)。
 
-1. 核对两个 remote 的地址、fork 关系、`upstream/master` 最新提交与工作区改动。若当前分支带有无关历史，在独立工作区从目标分支整理本次变更，避免夹带其他提交；保留用户原工作区。
-2. 将选定改动创建为本地提交，推送到 `origin/<source-branch>`，使该本地任务分支跟踪 fork 分支。也可在明确采用 API 提交时写入 fork 项目，但不能把提交写到原始仓库来替代 fork。
-3. 通过 GitLab API 在源 fork 项目创建 MR：`POST /projects/:fork_id/merge_requests`，填写 `source_branch`、`target_project_id=:upstream_id`、`target_branch=master` 和英文标题/描述。先查询是否已有同源同目标 MR，避免重复创建。创建后核对 `source_project_id` 为 fork、`target_project_id` 为 upstream、目标分支为 `master`、SHA 与源分支最新提交一致。
-4. 后续修复继续提交到同一个 fork 源分支。AI 审核必须在 upstream 项目的最新 MR 提交上执行；fork 自己的流水线不能代替原始项目审核，按下节通过目标项目的 MR pipeline API 触发并核验。
-5. 获得明确合并授权且满足项目合并条件后，通过目标项目 MR API 合入 upstream/master；以预期源 SHA 防止合入未审核的新提交。AI 审核通过不等于已合并。合并后按授权同步本地和 fork，先保留未提交工作，不强制重置用户分支。
-
-MR 和流水线操作使用 API，不操作浏览器。读取根 `.env` 中 `GITLAB_URL`、`GITLAB_TOKEN`；若源、目标权限分离，可为 fork 请求单独配置 `GITLAB_FORK_TOKEN`。只解析所需键，不输出或提交秘密。令牌须分别具有创建源项目 MR和启动目标项目流水线所需权限；SSH 推送权限不能替代 API 权限。权限不足时保留已完成提交并明确报告，不改用 upstream 功能分支绕过 fork 流程。
+公共 AI Foundry 是 internal 项目。只有目标仓库 MR 流水线的 `ai-review-model` 与 `ai-review-publish` 作业会检出 pinned submodule（模板在作业级设置 `GIT_SUBMODULE_STRATEGY: normal` 和 `GIT_DEPTH: "0"`），所以只需将目标项目 163 列入 Foundry job-token allowlist。fork 255 的 push build/test 由项目级 `GIT_SUBMODULE_STRATEGY: none` 跳过子模块检出，不需要 Foundry job-token allowlist；不过 fork pipeline 解析 `include:project` 时，触发用户仍须有 Foundry 读取权限。只有目标项目 MR pipeline 运行审核门禁；fork push pipeline 不替代 AI Review。不得将提交或分支写入 `hvml/purc` 来绕过 fork 流程。
 
 ## 创建或更新 MR 后自动审核
 
-创建 MR 或更新其源码提交时，必须在原始目标项目运行根 `.gitlab-ci.yml` 的 `ai-review` 作业。只修改标题或正文而提交 SHA 未变时，复用已有审核结果。使用 GitLab API，不操作浏览器，不在本地直接执行 CI 中的 Docker、安装或部署脚本。
+审核由目标项目的 `merge_request_event` 自动启动。使用 GitLab API 按目标项目、MR IID 和精确 head SHA 读取流水线；优先复用该 SHA 已存在的流水线，不为同一 SHA 重试模型审核。检查 `ai-review-model` 与 `ai-review-publish` 作业、完整报告及 `.ci-reports/ai-review/` 制品；只有 MR 事件确实未创建流水线时，才可通过 API 创建 MR 流水线。禁止手动创建 build/test 流水线。MR 流水线按本文件的阶段规则跳过 PurC build/test；审核门禁通过不等于 C/C++ 已构建或测试。
 
-审核运行时代码保存在 `ci/claude_review/`。作业在传递模型和 GitLab 凭据前，必须将该目录的 Git tree ID 与 CI 配置中的 `CC_AI_REVIEW_TRUSTED_TREE` 白名单比较；不匹配时立即失败。维护者审核运行时代码后，使用 `git rev-parse HEAD:ci/claude_review` 得到新值，并在同一次受审变更中显式更新白名单。普通业务代码变更不会改变该 ID。
-
-审核容器以只读方式挂载源码，且不接收 GitLab 发布令牌。容器只生成审核 JSON 和差异文件，退出后由 Runner 宿主使用项目内 `publish.py` 发布评论。模型工具权限不允许任意 `cat`，以缩小不可信 MR 内容发生提示注入时的凭据和文件写入面。
-
-1. 从 MR API 核对 `target_project_id`、IID 和最新源码 SHA，以目标项目 ID 为准，不能仅凭远端名 `origin` 判断原始仓库。
-2. 查询 `GET /projects/:id/merge_requests/:iid/pipelines`，检查目标项目中最新提交的 `merge_request_event` 流水线及其 `ai-review` 作业。已有等待、运行或成功的对应审核时复用，不重复触发。
-3. 若没有对应审核，通过 `POST /projects/:id/merge_requests/:iid/pipelines` 创建 MR 流水线。不要改用普通分支 pipeline API：其事件类型不同，可能触发构建/安装而跳过 AI 审核。
-4. 使用 `GET /projects/:id/pipelines/:pipeline_id/jobs` 核对 `ai-review` 的状态，记录项目、提交 SHA、流水线与作业链接。自动触发后完成这次状态核验；若仍排队或运行，明确报告，不能写成通过。
-5. 失败、取消、跳过、缺少 Runner/变量或权限时报告具体阻塞，不无限重试。需要修复时先查必要的脱敏诊断；新提交后重新核对，不能复用旧 SHA 的审核。
-
-当前配置保留 `allow_failure: true`，所以流水线成功不能代替 AI 审核作业成功；作业成功也不等于没有审核发现。查看审核结果时分别报告执行状态与发现。跨 fork 的 MR 在目标项目执行前核对来源分支和 CI 变更是否属于当前授权，不能把模板规则当作运行任意外部代码的授权。
+版本名 `ver1.0.1` 来自公共上游的 Git 标签，而非 `VERSION` 文件。可用 `git -C tools/ai-foundry rev-parse 'ver1.0.1^{commit}'` 核对其提交为 `1562d6e470665622b101764c2ca2ab9217913302`；CI include 与子模块 gitlink 始终按此完整 SHA 校验。
