@@ -37,25 +37,35 @@ variables:
   GIT_CLEAN_FLAGS: none
 
 build:purc:
+  image: &purc_build_image gitlab.fmsoft.cn:5050/hvml/hvml-ci-infra/purc-buildenv@sha256:37e218c03db5aed5be0848203fd20e591f1a95f0e73aa1aebaf5cf3ac5b506e0
   stage: check
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
     - when: on_success
   script:
-    - cmake -S . -B "${BUILD_DIR}" -DPORT="${PORT}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    - cmake -S . -B "${BUILD_DIR}" -DPORT="${PORT}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" -DENABLE_API_TESTS=ON -DCMAKE_INSTALL_PREFIX=/usr/local
     - cmake --build "${BUILD_DIR}" -- -j"$(nproc)"
-    - |
-      sudo -n /usr/bin/cmake --install "${BUILD_DIR}"
+    - DESTDIR="$CI_PROJECT_DIR/.ci-install" cmake --install "${BUILD_DIR}"
+    - tar --exclude='CMakeFiles' --exclude='*.o' -czf purc-test-runtime.tar.gz "${BUILD_DIR}" .ci-install
+  artifacts:
+    expire_in: 3 days
+    paths:
+      - purc-test-runtime.tar.gz
 
 test:purc:
+  image: *purc_build_image
   stage: check
   needs:
-    - build:purc
+    - job: build:purc
+      artifacts: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
     - when: on_success
   script:
+    - tar -xzf purc-test-runtime.tar.gz
+    - cp -a .ci-install/usr/local/. /usr/local/
+    - ldconfig
     - cd "${BUILD_DIR}"
     - SHOW_STDERR=1 ./run_all_tests.sh

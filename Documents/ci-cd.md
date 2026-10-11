@@ -20,7 +20,7 @@
 
 公共审核作业的模板和实现固定在 `tools/ai-foundry` 子模块；`.gitlab-ci.yml` include ref 必须与子模块 gitlink 一致。项目通过 `.ai-foundry.json` 声明审核上下文、PurC 任务／验证技能和里程碑策略。根工作约定链接公共政策、MR 处理技能和 info Issue 治理技能。现有 `ci/claude_review/` 审核实现已退役，不要恢复第二套模型调用或评论发布流程。
 
-构建作业仍会执行 `sudo -n /usr/bin/cmake --install`，会改变 Runner 安装环境；它不是无副作用的本地验证入口。安装发生在测试之前，测试失败不会回滚安装。Runner 标签本身不提供主机亲和性，后续作业不保证运行在同一主机或使用同一安装前缀；当前流水线也没有配置跨项目依赖门禁，下游 xGUI 应等待对应 PurC 提交的 build/test 完成后再构建。测试脚本在未发现测试或查找失败时返回非零，并写共享 `/var/tmp/purc-tests.log`，详见 [开发与验证指南](development-and-validation.md)。
+构建与测试使用固定摘要的 `purc-buildenv` Docker 镜像（`sha256:37e218c03db5aed5be0848203fd20e591f1a95f0e73aa1aebaf5cf3ac5b506e0`），包含 CMake 和编译依赖。构建作业通过 DESTDIR 将安装结果暂存到工作区 `.ci-install`，连同构建测试运行文件打包为 `purc-test-runtime.tar.gz`（排除 CMakeFiles 和对象文件），由 artifacts 传给测试作业。测试在独立容器中恢复 `/usr/local` 安装树并运行 ldconfig；不使用 sudo，不依赖宿主机安装或两个作业共享文件系统。此安装只服务本次容器测试，不向下游 xGUI 发布 SDK。测试脚本在未发现测试或查找失败时返回非零，详见 [开发与验证指南](development-and-validation.md)。
 
 ## Foundry 运行配置
 
