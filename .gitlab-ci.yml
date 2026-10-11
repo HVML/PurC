@@ -26,10 +26,6 @@ stages:
   - check
 
 variables:
-  BUILD_DIR: build-ci
-  CMAKE_BUILD_TYPE: RelWithDebInfo
-  BUILD_PARALLEL: "2"
-  PORT: Linux
   # Only the AI Foundry review jobs need the internal toolkit submodule;
   # the public template overrides this to `normal` at job scope.
   GIT_SUBMODULE_STRATEGY: none
@@ -37,54 +33,32 @@ variables:
   GIT_STRATEGY: fetch
   GIT_CLEAN_FLAGS: none
 
-build:purc:
-  image: &purc_build_image gitlab.fmsoft.cn:5050/hvml/hvml-ci-infra/purc-buildenv@sha256:37e218c03db5aed5be0848203fd20e591f1a95f0e73aa1aebaf5cf3ac5b506e0
+# Build and test in one container; upload only the tested SDK installation.
+build-test:purc:
   stage: check
+  image:
+    name: gitlab.fmsoft.cn:5050/hvml/hvml-ci-infra/purc-buildenv@sha256:37e218c03db5aed5be0848203fd20e591f1a95f0e73aa1aebaf5cf3ac5b506e0
+    pull_policy: always
+  timeout: 1h
+  resource_group: purc-runner16-validation
+  variables:
+    GIT_STRATEGY: clone
+    GIT_CLEAN_FLAGS: -ffdx
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
-    - when: on_success
+    - if: '$CI_PROJECT_ID == "163" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")'
+      when: on_success
+    - when: never
   script:
-    - >-
-      cmake -S . -B "${BUILD_DIR}"
-      -DPORT="${PORT}"
-      -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
-      -DENABLE_API_TESTS=ON
-      -DENABLE_DNSSD=OFF
-      -DENABLE_EXTDVOBJ_MATH=ON
-      -DENABLE_EXTDVOBJ_FS=ON
-      -DENABLE_EXTDVOBJ_PY=ON
-      -DENABLE_EXTDVOBJ_SQLITE=ON
-      -DCMAKE_INSTALL_PREFIX=/usr/local
-    - |
-      grep -qx 'ENABLE_API_TESTS:BOOL=ON' "${BUILD_DIR}/CMakeCache.txt"
-      grep -qx 'ENABLE_DNSSD:BOOL=OFF' "${BUILD_DIR}/CMakeCache.txt"
-      for feature in MATH FS PY SQLITE; do
-        grep -qx "ENABLE_EXTDVOBJ_${feature}:BOOL=ON" "${BUILD_DIR}/CMakeCache.txt" || exit 1
-      done
-    - cmake --build "${BUILD_DIR}" --parallel "${BUILD_PARALLEL}"
-    - DESTDIR="$CI_PROJECT_DIR/.ci-install" cmake --install "${BUILD_DIR}"
-    - tar --exclude='CMakeFiles' --exclude='*.o' -czf purc-test-runtime.tar.gz "${BUILD_DIR}" .ci-install
+    - bash ci/build/validate-linux.sh
   artifacts:
     when: always
-    expire_in: 3 days
+    expire_in: 30 days
     paths:
-      - purc-test-runtime.tar.gz
-      - ${BUILD_DIR}/CMakeCache.txt
-
-test:purc:
-  image: *purc_build_image
-  stage: check
-  needs:
-    - job: build:purc
-      artifacts: true
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: never
-    - when: on_success
-  script:
-    - tar -xzf purc-test-runtime.tar.gz
-    - cp -a .ci-install/usr/local/. /usr/local/
-    - ldconfig
-    - cd "${BUILD_DIR}"
-    - SHOW_STDERR=1 ./run_all_tests.sh
+      - ci-output/build.log
+      - ci-output/CMakeCache.txt
+      - ci-output/reports/
+      - ci-output/packages/
+    reports:
+      junit: ci-output/reports/junit.xml
