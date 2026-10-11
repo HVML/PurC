@@ -316,15 +316,15 @@ positive:
 
 positive:
     $RUNNER.myObj.sqliteCursor.fetchone('object', null, {'id':'unsigned bigint', 'age':'unsigned bigint', 'createdAt':'datetime'})
-    {"age":15UL,"createdAt":"2023-12-25 18:13:03","expiredAt":"2024-12-25 18:13:03","id":1UL,"name":"zhang san"}
+    {"age":15UL,"createdAt":"2023-12-25 10:13:03","expiredAt":"2024-12-25 18:13:03","id":1UL,"name":"zhang san"}
 
 positive:
     $RUNNER.myObj.sqliteCursor.fetchmany(1L, 'object', null, {'id':'unsigned bigint', 'age':'unsigned bigint', 'createdAt':'datetime'})
-    [{"age":16UL,"createdAt":"2023-12-25 18:13:03","expiredAt":"2024-12-25 18:13:03","id":2UL,"name":"li si"}]
+    [{"age":16UL,"createdAt":"2023-12-25 10:13:03","expiredAt":"2024-12-25 18:13:03","id":2UL,"name":"li si"}]
 
 positive:
     $RUNNER.myObj.sqliteCursor.fetchall('object', null, {'id':'unsigned bigint', 'age':'unsigned bigint', 'createdAt':'datetime'})
-    [{"age":17UL,"createdAt":"2023-12-25 18:13:03","expiredAt":"2024-12-25 18:13:03","id":3UL,"name":"wang wu"}]
+    [{"age":17UL,"createdAt":"2023-12-25 10:13:03","expiredAt":"2024-12-25 18:13:03","id":3UL,"name":"wang wu"}]
 
 positive:
     $RUNNER.myObj.sqliteCursor.execute('select * from user where id=1')
@@ -389,7 +389,7 @@ positive:
 
 positive:
     $RUNNER.myObj.sqliteCursor.fetchone()
-    [!'2023-12-25 18:13:03']
+    [!'2023-12-25 10:13:03']
 
 positive:
     $RUNNER.myObj.sqliteConn.commit()

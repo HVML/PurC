@@ -342,7 +342,7 @@ positive:
 # $PY.stringify
 positive:
     $PY.stringify($PY.dt.fromtimestamp(1429417200.0))
-    '2015-04-19 12:20:00'
+    '2015-04-19 04:20:00'
 
 positive:
     $PY.stringify($PY.math.e)

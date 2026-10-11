@@ -112,7 +112,13 @@ PCA_EXPORT purc_variant_t
 purc_dvobj_make_from_methods(const struct purc_dvobj_method *method,
         size_t size);
 
-/** Make a dynamic variant object for built-in `$SYS` variable. */
+/** Make a dynamic variant object for built-in `$SYS` variable.
+ * The timezone setter accepts zoneinfo names and an optional "local" or
+ * "global" scope (default: local). For compatibility, an invalid scope in
+ * a silent call falls back to local, clears the scope error, and returns
+ * true if the local update succeeds. It does not write the system timezone
+ * file. In a non-silent call an invalid scope fails with INVALID_VALUE.
+ */
 PCA_EXPORT purc_variant_t
 purc_dvobj_system_new(void);
 

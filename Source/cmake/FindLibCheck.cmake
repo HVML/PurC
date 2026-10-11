@@ -32,7 +32,7 @@
 # .pc file, so we need to rely on PC_LIBCHECK_VERSION and REQUIRE the .pc file
 # to be found.
 find_package(PkgConfig QUIET)
-pkg_check_modules(PC_LIBCHECK QUIET check)
+pkg_check_modules(PC_LIBCHECK QUIET IMPORTED_TARGET check)
 
 find_path(LIBCHECK_INCLUDE_DIRS
     NAMES check.h
@@ -40,11 +40,16 @@ find_path(LIBCHECK_INCLUDE_DIRS
           ${PC_LIBCHECK_INCLUDE_DIRS}
 )
 
-find_library(LIBCHECK_LIBRARIES
-    NAMES check
-    HINTS ${PC_LIBCHECK_LIBDIR}
-          ${PC_LIBCHECK_LIBRARY_DIRS}
-)
+if (PC_LIBCHECK_FOUND)
+    # The Check pkg-config contract includes required transitive libraries
+    # such as libm and libsubunit. Linking only the archive returned by
+    # find_library(check) drops that closure and fails for static Check builds.
+    set(LIBCHECK_LIBRARIES PkgConfig::PC_LIBCHECK)
+else ()
+    find_library(LIBCHECK_LIBRARIES
+        NAMES check
+    )
+endif ()
 
 include(FindPackageHandleStandardArgs)
 FIND_PACKAGE_HANDLE_STANDARD_ARGS(LibCheck REQUIRED_VARS LIBCHECK_INCLUDE_DIRS LIBCHECK_LIBRARIES

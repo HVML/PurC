@@ -43,9 +43,9 @@ PurC 是 C/C++ 实现的 HVML 解释器，同时提供可嵌入的 C 库与命�
 
 `ENABLE_API_TESTS` 控制 `Source/test`，默认值在 `Source/cmake/PurCFeatures.cmake` 中为 ON；配置时优先查找系统 GTest，找不到时使用仓库内 GTest。测试按模块组织，部分使用 `GTEST_DISCOVER_TESTS`；不能假定根目录 CTest 已递归发现所有用例。
 
-`Source/test/run_all_tests.sh` 被复制到构建根目录，按可执行文件发现测试并设置插件路径。它使用共享日志 `/var/tmp/purc-tests.log`，零测试也可能返回成功；运行条件及命令见 [开发与验证指南](Documents/development-and-validation.md)。
+`Source/test/run_all_tests.sh` 被复制到构建根目录，按可执行文件发现测试并设置插件路径。它使用共享日志 `/var/tmp/purc-tests.log`，未发现测试或查找失败时返回非零；运行条件及命令见 [开发与验证指南](Documents/development-and-validation.md)。
 
-现有 GitLab CI 包括可失败的 AI 审查、构建、安装和测试。MR 跳过构建/测试；普通构建包含系统安装，不能直接当作无副作用的本地验证入口。详见 [CI/CD 指南](Documents/ci-cd.md)。AI 审查对所有 MR 运行，包括文档与技能变更；已有开放 MR 的分支跳过 push 流水线，没有开放 MR 时 push 触发构建/测试流水线。创建或更新 MR 后需按 CI/CD 指南核验目标项目中最新提交的审核作业。
+GitLab CI 使用固定 SHA 的 HVML AI Foundry 模板审核 MR；MR 构建和测试仍跳过，审核门禁先于质量作业。普通构建包含系统安装，不能直接当作无副作用的本地验证入口。详见 [CI/CD 指南](Documents/ci-cd.md)。已有开放 MR 的分支跳过 push 流水线，没有开放 MR 时 push 触发构建/测试流水线。创建或更新 MR 后按 CI/CD 指南核验目标项目中最新提交的模型审核和发布门禁。
 
 阅读优先级：当前用户目标与工作约定 → 实现及测试 → 当前维护文档 → 历史设计与生成知识。发现冲突应明确记录并按任务修正，不能将历史报告当成当前验证结果。
 

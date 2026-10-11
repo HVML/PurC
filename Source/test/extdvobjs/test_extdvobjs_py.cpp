@@ -21,6 +21,8 @@
 #include "purc/purc-variant.h"
 #include "TestExtDVObj.h"
 #include "../helpers.h"
+#include <time.h>
+#include <string>
 
 TEST(dvobjs, basic)
 {
@@ -41,7 +43,19 @@ TEST(dvobjs, basic)
 
 TEST(dvobjs, hee)
 {
-    TestExtDVObj tester;
-    tester.run_testcases_in_file("py");
+    const char *old = getenv("TZ");
+    bool had_tz = old != nullptr;
+    std::string saved = old ? old : "";
+    ASSERT_EQ(setenv("TZ", ":UTC", 1), 0);
+    tzset();
+    {
+        TestExtDVObj tester;
+        tester.run_testcases_in_file("py");
+    }
+    if (had_tz)
+        EXPECT_EQ(setenv("TZ", saved.c_str(), 1), 0);
+    else
+        EXPECT_EQ(unsetenv("TZ"), 0);
+    tzset();
 }
 

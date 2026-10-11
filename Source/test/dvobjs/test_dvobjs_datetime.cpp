@@ -20,6 +20,7 @@
 #include "purc/purc.h"
 
 #include "private/variant.h"
+#include "private/dvobjs.h"
 #include "../helpers.h"
 
 #include <stdio.h>
@@ -32,6 +33,7 @@
 #include <sys/time.h>
 
 #include <gtest/gtest.h>
+#include <string>
 
 #if 0
 static void
@@ -208,6 +210,11 @@ purc_variant_t time_prt(purc_variant_t dvobj, const char* name)
         t = time(NULL);
         timezone = ":America/New_York";
     }
+    else if (strcmp(name, "iso8601-summer-timezone") == 0) {
+        timeformat = _TF_iso8601;
+        t = 1719835200;
+        timezone = ":America/New_York";
+    }
     else if (strcmp(name, "iso8601-epoch") == 0) {
         timeformat = keywords2formats[K_KW_iso8601].format;
         t = 0;
@@ -244,27 +251,28 @@ purc_variant_t time_prt(purc_variant_t dvobj, const char* name)
                     sizeof(PURC_TFORMAT_PREFIX_UTC) - 1) == 0) {
             gmtime_r(&t, &tm);
             timeformat += sizeof(PURC_TFORMAT_PREFIX_UTC) - 1;
+            strftime(buf, sizeof(buf), timeformat, &tm);
         }
         else {
-            char *tz_old = NULL;
+            const char *env = getenv("TZ");
+            bool had_tz = env != NULL;
+            std::string tz_old = env ? env : "";
             if (timezone) {
-                char *env = getenv("TZ");
-                if (env)
-                    tz_old = strdup(env);
-
-                setenv("TZ", timezone, 1);
+                EXPECT_EQ(setenv("TZ", timezone, 1), 0);
                 tzset();
             }
 
             localtime_r(&t, &tm);
+            strftime(buf, sizeof(buf), timeformat, &tm);
 
-            if (tz_old) {
-                setenv("TZ", tz_old, 1);
+            if (timezone) {
+                if (had_tz)
+                    EXPECT_EQ(setenv("TZ", tz_old.c_str(), 1), 0);
+                else
+                    EXPECT_EQ(unsetenv("TZ"), 0);
                 tzset();
-                free(tz_old);
             }
         }
-        strftime(buf, sizeof(buf), timeformat, &tm);
 
         return purc_variant_make_string(buf, false);
     }
@@ -385,8 +393,8 @@ TEST(dvobjs, time_prt)
         { "iso8601",
             "$DATETIME.time_prt('iso8601', null)",
             time_prt, time_prt_vrtcmp, 0 },
-        { "iso8601-timezone",
-            "$DATETIME.time_prt('iso8601', null, 'America/New_York')",
+        { "iso8601-summer-timezone",
+            "$DATETIME.time_prt('iso8601', 1719835200, 'America/New_York')",
             time_prt, time_prt_vrtcmp, 0 },
         { "iso8601-epoch",
             "$DATETIME.time_prt('iso8601', 0)",
@@ -412,6 +420,7 @@ TEST(dvobjs, time_prt)
 
     for (size_t i = 0; i < PCA_TABLESIZE(test_cases); i++) {
         purc_variant_t result, expected;
+        SCOPED_TRACE(test_cases[i].ejson);
 
         purc_log_info("evalute: %s\n", test_cases[i].ejson);
 
@@ -434,6 +443,7 @@ TEST(dvobjs, time_prt)
                 if (test_cases[i].vrtcmp(result, expected) != true) {
                     PURC_VARIANT_SAFE_CLEAR(result);
                     result = eval(test_cases[i].ejson, dvobj);
+                    ASSERT_NE(result, nullptr);
                 }
                 ASSERT_EQ(test_cases[i].vrtcmp(result, expected), true);
             }
@@ -517,13 +527,11 @@ purc_variant_t fmttime(purc_variant_t dvobj, const char* name)
         char buf[256];
         struct tm tm;
 
-        char *tz_old = NULL;
+        const char *env = getenv("TZ");
+        bool had_tz = env != NULL;
+        std::string tz_old = env ? env : "";
         if (timezone) {
-            char *env = getenv("TZ");
-            if (env)
-                tz_old = strdup(env);
-
-            setenv("TZ", timezone, 1);
+            EXPECT_EQ(setenv("TZ", timezone, 1), 0);
             tzset();
         }
 
@@ -541,10 +549,12 @@ purc_variant_t fmttime(purc_variant_t dvobj, const char* name)
 
         strftime(buf, sizeof(buf), timeformat, &tm);
 
-        if (tz_old) {
-            setenv("TZ", tz_old, 1);
+        if (timezone) {
+            if (had_tz)
+                EXPECT_EQ(setenv("TZ", tz_old.c_str(), 1), 0);
+            else
+                EXPECT_EQ(unsetenv("TZ"), 0);
             tzset();
-            free(tz_old);
         }
 
         return purc_variant_make_string(buf, false);
@@ -619,6 +629,7 @@ TEST(dvobjs, fmttime)
 
     for (size_t i = 0; i < PCA_TABLESIZE(test_cases); i++) {
         purc_variant_t result, expected;
+        SCOPED_TRACE(test_cases[i].ejson);
 
         purc_log_info("evalute: %s\n", test_cases[i].ejson);
 
@@ -641,6 +652,7 @@ TEST(dvobjs, fmttime)
                 if (test_cases[i].vrtcmp(result, expected) != true) {
                     PURC_VARIANT_SAFE_CLEAR(result);
                     result = eval(test_cases[i].ejson, dvobj);
+                    ASSERT_NE(result, nullptr);
                 }
                 ASSERT_EQ(test_cases[i].vrtcmp(result, expected), true);
             }
@@ -771,6 +783,7 @@ TEST(dvobjs, broken_down_time)
 
     for (size_t i = 0; i < PCA_TABLESIZE(test_cases); i++) {
         purc_variant_t result, expected;
+        SCOPED_TRACE(test_cases[i].ejson);
 
         purc_log_info("evalute: %s\n", test_cases[i].ejson);
 
@@ -793,6 +806,7 @@ TEST(dvobjs, broken_down_time)
                 if (test_cases[i].vrtcmp(result, expected) != true) {
                     PURC_VARIANT_SAFE_CLEAR(result);
                     result = eval(test_cases[i].ejson, dvobj);
+                    ASSERT_NE(result, nullptr);
                 }
                 ASSERT_EQ(test_cases[i].vrtcmp(result, expected), true);
             }
@@ -817,3 +831,158 @@ TEST(dvobjs, broken_down_time)
     purc_cleanup();
 }
 
+
+TEST(dvobjs, datetime_timezone_environment)
+{
+    ASSERT_EQ(access(PURC_SYS_TZ_DIR "UTC", R_OK), 0);
+    const char *original = getenv("TZ");
+    const bool had_timezone = original != NULL;
+    const std::string saved = original ? original : "";
+    ASSERT_EQ(purc_init_ex(PURC_MODULE_EJSON, "cn.fmsoft.hvml.test",
+                "dvobjs", NULL), PURC_ERROR_OK);
+    purc_variant_t datetime = purc_dvobj_datetime_new();
+    ASSERT_NE(datetime, nullptr);
+    const char *zones[] = { "UTC0", "EST5EDT,M3.2.0,M11.1.0",
+        PURC_SYS_TZ_DIR "UTC", ":" PURC_SYS_TZ_DIR "UTC", "", ":UTC" };
+    const time_t seconds = 1719835200;
+    purc_variant_t method = purc_variant_object_get_by_ckey_ex(datetime, "mktime", true);
+    ASSERT_NE(method, nullptr);
+    auto mktime_fn = purc_variant_dynamic_get_getter(method);
+    ASSERT_NE(mktime_fn, nullptr);
+    method = purc_variant_object_get_by_ckey_ex(datetime, "fmtbdtime", true);
+    ASSERT_NE(method, nullptr);
+    auto format_fn = purc_variant_dynamic_get_getter(method);
+    ASSERT_NE(format_fn, nullptr);
+    purc_variant_t format = purc_variant_make_string("%Y-%m-%d %H:%M:%S %z", false);
+    // Empty formats exercise failure below the getters' argument validation.
+    const char *silent_failures[] = {
+        "$DATETIME.localtime(1e30)",
+        "$DATETIME.utctime(-1e30)",
+        "$DATETIME.time_prt('iso8601', 1e30)",
+        "$DATETIME.fmttime('%Y', -1e30)",
+        "$DATETIME.fmttime('', 0)",
+        "$DATETIME.fmtbdtime('', $DATETIME.utctime(0))"
+    };
+    for (const char *expression : silent_failures) {
+        purc_variant_t failure = eval(expression, datetime);
+        EXPECT_TRUE(failure && purc_variant_is_false(failure));
+        EXPECT_EQ(purc_get_last_error(), PURC_ERROR_INVALID_VALUE);
+        if (failure) purc_variant_unref(failure);
+    }
+    const char *named_roundtrips[] = {
+        "$DATETIME.localtime(0, ':UTC')",
+        "$DATETIME.fmttime('%Y', 0, ':UTC')",
+        "$DATETIME.time_prt('iso8601', 0, ':UTC')"
+    };
+    for (const char *expression : named_roundtrips) {
+        purc_variant_t value = eval(expression, datetime);
+        EXPECT_TRUE(value && (purc_variant_is_object(value) || purc_variant_is_string(value)));
+        if (value) purc_variant_unref(value);
+    }
+    purc_variant_t utc_format = eval(
+        "$DATETIME.fmttime('{UTC}%Y-%m-%d %H:%M:%S %z', 0, 'Asia/Shanghai')", datetime);
+    EXPECT_TRUE(utc_format && purc_variant_is_string(utc_format));
+    if (utc_format && purc_variant_is_string(utc_format))
+        EXPECT_STREQ(purc_variant_get_string_const(utc_format), "1970-01-01 00:00:00 +0000");
+    if (utc_format) purc_variant_unref(utc_format);
+    for (const char *zone : zones) {
+        SCOPED_TRACE(zone);
+        EXPECT_EQ(setenv("TZ", zone, 1), 0);
+        tzset();
+        struct tm tm;
+        char expected[128];
+        localtime_r(&seconds, &tm);
+        strftime(expected, sizeof(expected), "%Y-%m-%d %H:%M:%S %z", &tm);
+        purc_variant_t local = eval("$DATETIME.localtime(1719835200)", datetime);
+        EXPECT_TRUE(local && purc_variant_is_object(local));
+        if (local && purc_variant_is_object(local)) {
+            if (strcmp(zone, ":UTC") == 0) {
+                purc_variant_t tz = purc_variant_object_get_by_ckey_ex(local, "tz", true);
+                EXPECT_TRUE(tz && purc_variant_is_string(tz));
+                if (tz && purc_variant_is_string(tz))
+                    EXPECT_STREQ(purc_variant_get_string_const(tz), "UTC");
+            }
+            /* Consume the saved object under a different process timezone. */
+            EXPECT_EQ(setenv("TZ", "UTC0", 1), 0);
+            tzset();
+            purc_variant_t result = mktime_fn(datetime, 1, &local, 0);
+            long double actual = 0;
+            EXPECT_TRUE(result && purc_variant_cast_to_longdouble(result, &actual, false));
+            EXPECT_EQ(actual, seconds);
+            if (result) purc_variant_unref(result);
+            purc_variant_t args[] = { format, local };
+            result = format_fn(datetime, 2, args, 0);
+            EXPECT_TRUE(result && purc_variant_is_string(result));
+            if (result && purc_variant_is_string(result))
+                EXPECT_STREQ(purc_variant_get_string_const(result), expected);
+            if (result) purc_variant_unref(result);
+            EXPECT_STREQ(getenv("TZ"), "UTC0");
+        }
+        if (local) purc_variant_unref(local);
+    }
+    /* Explicit named-zone conversion must restore an originally absent TZ. */
+    EXPECT_EQ(unsetenv("TZ"), 0);
+    tzset();
+    purc_variant_t result = eval("$DATETIME.localtime(0, 'UTC')", datetime);
+    EXPECT_TRUE(result && purc_variant_is_object(result));
+    EXPECT_EQ(getenv("TZ"), nullptr);
+    if (result) purc_variant_unref(result);
+    result = eval("$DATETIME.localtime(1719835200)", datetime);
+    EXPECT_TRUE(result && purc_variant_is_object(result));
+    if (result && purc_variant_is_object(result)) {
+        purc_variant_t epoch = mktime_fn(datetime, 1, &result, 0);
+        long double actual = 0;
+        EXPECT_TRUE(epoch && purc_variant_cast_to_longdouble(epoch, &actual, false));
+        EXPECT_EQ(actual, seconds);
+        if (epoch) purc_variant_unref(epoch);
+    }
+    EXPECT_EQ(getenv("TZ"), nullptr);
+    if (result) purc_variant_unref(result);
+    result = eval("$DATETIME.mktime($DATETIME.utctime(-1))", datetime);
+    long double before_epoch = 0;
+    EXPECT_TRUE(result && purc_variant_cast_to_longdouble(result, &before_epoch, false));
+    EXPECT_EQ(before_epoch, -1);
+    if (result) purc_variant_unref(result);
+    result = eval("$DATETIME.mktime($DATETIME.utctime(-0.25))", datetime);
+    long double fractional = 0;
+    EXPECT_TRUE(result && purc_variant_cast_to_longdouble(result, &fractional, false));
+    EXPECT_EQ(fractional, -0.25L);
+    if (result) purc_variant_unref(result);
+    purc_variant_t broken = eval("$DATETIME.utctime(0)", datetime);
+    EXPECT_TRUE(broken && purc_variant_is_object(broken));
+    if (broken && purc_variant_is_object(broken)) {
+        const double years[] = { 1e30, -1e30, 0.5, INT_MAX, INT_MIN, INT_MAX - 1899.0 };
+        for (double year : years) {
+            purc_variant_t value = purc_variant_make_number(year);
+            EXPECT_TRUE(purc_variant_object_set_by_static_ckey(broken, "year", value));
+            purc_variant_unref(value);
+            result = mktime_fn(datetime, 1, &broken, 0);
+            EXPECT_EQ(result, nullptr);
+            EXPECT_EQ(purc_get_last_error(), PURC_ERROR_INVALID_VALUE);
+            if (result) purc_variant_unref(result);
+        }
+    }
+    if (broken) purc_variant_unref(broken);
+    broken = eval("$DATETIME.utctime(0)", datetime);
+    if (broken && purc_variant_is_object(broken)) {
+        const std::string invalid_zones[] = { "UTC\n", "UTC=0", std::string(PATH_MAX + 1, 'A') };
+        for (const std::string& zone : invalid_zones) {
+            purc_variant_t value = purc_variant_make_string(zone.c_str(), false);
+            EXPECT_TRUE(purc_variant_object_set_by_static_ckey(broken, "tz", value));
+            purc_variant_unref(value);
+            result = mktime_fn(datetime, 1, &broken, 0);
+            EXPECT_EQ(result, nullptr);
+            EXPECT_EQ(purc_get_last_error(), PURC_ERROR_INVALID_VALUE);
+            if (result) purc_variant_unref(result);
+        }
+    }
+    if (broken) purc_variant_unref(broken);
+    purc_variant_unref(format);
+    purc_variant_unref(datetime);
+    purc_cleanup();
+    if (had_timezone)
+        EXPECT_EQ(setenv("TZ", saved.c_str(), 1), 0);
+    else
+        EXPECT_EQ(unsetenv("TZ"), 0);
+    tzset();
+}

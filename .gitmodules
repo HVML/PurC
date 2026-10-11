@@ -1,0 +1,3 @@
+[submodule "tools/ai-foundry"]
+	path = tools/ai-foundry
+	url = https://gitlab.fmsoft.cn/hvml/ai-foundry.git

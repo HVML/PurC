@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "toolkit_path": "tools/ai-foundry",
+  "context_files": [
+    "AGENTS.md",
+    "AI-CONTEXT.md",
+    "Documents/CODING_CONVENTION.md",
+    "Documents/software-engineering.md",
+    "Documents/development-and-validation.md",
+    "Documents/ci-cd.md",
+    ".agents/skills/purc-code-review/SKILL.md"
+  ],
+  "context_directories": [],
+  "project_rules": "AGENTS.md",
+  "milestone": {
+    "strategy": "none",
+    "id": null
+  },
+  "skills": {
+    "task": ".agents/skills/purc-task/SKILL.md",
+    "validation": ".agents/skills/purc-validation/SKILL.md"
+  }
+}

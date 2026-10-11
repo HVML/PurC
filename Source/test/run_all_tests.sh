@@ -3,10 +3,15 @@
 export PURC_EXECUTOR_PATH=`pwd`/lib
 export PURC_DVOBJS_PATH=`pwd`/lib
 export PURC_FETCHER_EXEC_PATH=`pwd`/bin
+# Timestamp fixtures set and restore their own timezone; preserve caller TZ.
 
 SHOW_STDERR=${SHOW_STDERR:-0}
 USE_VALGRIND=${USE_VALGRIND:-0}
-TEST_PROGS=`find ${1:-Source/test} -name test_* -perm -0111 -type f`
+TEST_PROGS=$(find "${1:-Source/test}" -name 'test_*' -perm -u+x -type f) || exit 1
+if [ -z "$TEST_PROGS" ]; then
+    echo "ERROR: no owner-executable test_* files found under ${1:-Source/test}; check build output and permissions" >&2
+    exit 1
+fi
 VALGRIND="valgrind --leak-check=full --num-callers=100 --error-exitcode=1"
 VALGRIND="${VALGRIND} --exit-on-first-error=yes"
 #VALGRIND="${VALGRIND} --suppressions=/usr/lib/x86_64-linux-gnu/valgrind/default.supp"

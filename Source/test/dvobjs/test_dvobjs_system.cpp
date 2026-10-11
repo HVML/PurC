@@ -23,6 +23,7 @@
 
 #include "config.h"
 #include "private/dvobjs.h"
+#include "dvobjs/timezone-file.h"
 #include "../helpers.h"
 
 #include <stdio.h>
@@ -31,9 +32,11 @@
 #include <time.h>
 #include <locale.h>
 #include <string.h>
+#include <string>
 #include <limits.h>
 #include <unistd.h>
 #include <sys/time.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 
 #include <gtest/gtest.h>
@@ -948,8 +951,12 @@ purc_variant_t system_timezone(purc_variant_t dvobj, const char* name)
         char path[PATH_MAX + 1];
         const char *env_tz = getenv("TZ");
         if (env_tz) {
-               if (env_tz[0] == ':')
-                   timezone = env_tz + 1;
+            timezone = env_tz[0] == ':' ? env_tz + 1 : env_tz;
+            if (!*timezone)
+                timezone = "UTC";
+            std::string zonefile = std::string(PURC_SYS_TZ_DIR) + timezone;
+            if (access(zonefile.c_str(), R_OK))
+                return purc_variant_make_boolean(false);
         }
         else {
 
@@ -991,6 +998,18 @@ TEST(dvobjs, timezone)
         { "bad-set",
             "$SYS.timezone!( 'asdfasf')",
             system_timezone, NULL, PURC_ERROR_INVALID_VALUE },
+        { "bad-set",
+            "$SYS.timezone!( 'Asia' )",
+            system_timezone, NULL, PURC_ERROR_INVALID_VALUE },
+        { "bad-set",
+            "$SYS.timezone!( '..' )",
+            system_timezone, NULL, PURC_ERROR_INVALID_VALUE },
+        { "bad-set",
+            "$SYS.timezone!( 'Asia/../UTC' )",
+            system_timezone, NULL, PURC_ERROR_INVALID_VALUE },
+        { "bad-set",
+            "$SYS.timezone!( '.' )",
+            system_timezone, NULL, PURC_ERROR_INVALID_VALUE },
         { "set",
             "$SYS.timezone!( 'Pacific/Auckland' )",
             system_timezone, NULL, 0 },
@@ -1003,18 +1022,19 @@ TEST(dvobjs, timezone)
         { "get",
             "$SYS.timezone()",
             system_timezone, NULL, 0 },
+        // Boolean scope tests the legacy silent LOCAL fallback, not global.
         { "set",
             "$SYS.timezone!( 'Pacific/Auckland', true )",
             system_timezone, NULL, 0 },
-        { "failed-set",
-            "$SYS.timezone!( 'Pacific/Auckland', ' global' )",
-            system_timezone, NULL, PURC_ERROR_ACCESS_DENIED },
     };
 
     int ret = purc_init_ex(PURC_MODULE_EJSON, "cn.fmsfot.hvml.test",
             "dvobj", NULL);
     ASSERT_EQ (ret, PURC_ERROR_OK);
 
+    const char *env = getenv("TZ");
+    bool had_tz = env != NULL;
+    std::string saved_tz = env ? env : "";
     purc_variant_t sys = purc_dvobj_system_new();
     EXPECT_NE(sys, nullptr);
     EXPECT_EQ(purc_variant_is_object(sys), true);
@@ -1027,6 +1047,7 @@ TEST(dvobjs, timezone)
 
         ptree = purc_variant_ejson_parse_string(test_cases[i].ejson,
                 strlen(test_cases[i].ejson));
+        purc_clr_error();
         result = purc_ejson_parsing_tree_evalute(ptree,
                 get_dvobj_system, sys, true);
         purc_ejson_parsing_tree_destroy(ptree);
@@ -1051,9 +1072,7 @@ TEST(dvobjs, timezone)
                 EXPECT_EQ(purc_variant_is_equal_to(result, expected), true);
             }
 
-            if (test_cases[i].errcode) {
-                EXPECT_EQ(purc_get_last_error(), test_cases[i].errcode);
-            }
+            EXPECT_EQ(purc_get_last_error(), test_cases[i].errcode);
 
             purc_variant_unref(expected);
         }
@@ -1061,10 +1080,157 @@ TEST(dvobjs, timezone)
             EXPECT_EQ(purc_variant_get_type(result), PURC_VARIANT_TYPE_NULL);
         }
 
+        if (strcmp(test_cases[i].name, "set") == 0)
+            EXPECT_STREQ(getenv("TZ"), ":Pacific/Auckland");
         purc_variant_unref(result);
     }
 
     purc_variant_unref(sys);
+    if (had_tz)
+        EXPECT_EQ(setenv("TZ", saved_tz.c_str(), 1), 0);
+    else
+        EXPECT_EQ(unsetenv("TZ"), 0);
+    tzset();
+    purc_cleanup();
+}
+
+TEST(dvobjs, timezone_environment)
+{
+    ASSERT_EQ(access(PURC_SYS_TZ_DIR "UTC", R_OK), 0)
+        << "UTC zoneinfo data is required";
+    ASSERT_EQ(access(PURC_SYS_TZ_DIR "Asia/Shanghai", R_OK), 0)
+        << "Asia/Shanghai zoneinfo data is required";
+    ASSERT_EQ(purc_init_ex(PURC_MODULE_EJSON, "cn.fmsoft.hvml.test",
+                "timezone", NULL), PURC_ERROR_OK);
+    const char *old = getenv("TZ");
+    bool had_tz = old != NULL;
+    std::string saved = old ? old : "";
+    const char *inputs[] = {"UTC", ":UTC", "Asia/Shanghai", ":Asia/Shanghai",
+        "", ":", "not-a-timezone", "EST5EDT,M3.2.0,M11.1.0",
+        ":" PURC_SYS_TZ_FILE};
+    const char *expected[] = {"UTC", "UTC", "Asia/Shanghai", "Asia/Shanghai",
+        "UTC", "UTC", nullptr, nullptr, nullptr};
+    for (size_t i = 0; i < PCA_TABLESIZE(inputs); ++i) {
+        EXPECT_EQ(setenv("TZ", inputs[i], 1), 0);
+        purc_variant_t sys = purc_dvobj_system_new();
+        EXPECT_NE(sys, nullptr);
+        if (!sys)
+            continue;
+        auto *tree = purc_variant_ejson_parse_string("$SYS.timezone()", 15);
+        EXPECT_NE(tree, nullptr);
+        if (!tree) {
+            purc_variant_unref(sys);
+            continue;
+        }
+        purc_variant_t result = purc_ejson_parsing_tree_evalute(tree,
+                get_dvobj_system, sys, true);
+        EXPECT_NE(result, nullptr);
+        if (result) {
+            if (expected[i]) {
+                EXPECT_TRUE(purc_variant_is_string(result));
+                if (purc_variant_is_string(result))
+                    EXPECT_STREQ(purc_variant_get_string_const(result), expected[i]);
+            }
+            else {
+                EXPECT_TRUE(purc_variant_is_false(result));
+                EXPECT_EQ(purc_get_last_error(), PURC_ERROR_BAD_SYSTEM_CALL);
+            }
+            purc_variant_unref(result);
+        }
+        purc_ejson_parsing_tree_destroy(tree);
+        if (expected[i]) {
+            const char *expression = "$SYS.timezone!($SYS.timezone())";
+            tree = purc_variant_ejson_parse_string(expression, strlen(expression));
+            EXPECT_NE(tree, nullptr);
+            if (tree) {
+                result = purc_ejson_parsing_tree_evalute(tree,
+                        get_dvobj_system, sys, true);
+                EXPECT_NE(result, nullptr);
+                if (result) {
+                    EXPECT_TRUE(purc_variant_is_true(result));
+                    purc_variant_unref(result);
+                }
+                purc_ejson_parsing_tree_destroy(tree);
+            }
+        }
+        purc_variant_unref(sys);
+    }
+    if (had_tz)
+        setenv("TZ", saved.c_str(), 1);
+    else
+        unsetenv("TZ");
+    tzset();
+    purc_cleanup();
+}
+
+TEST(dvobjs, timezone_atomic_replace)
+{
+    ASSERT_EQ(purc_init_ex(PURC_MODULE_EJSON, "cn.fmsoft.hvml.test",
+                "timezone", NULL), PURC_ERROR_OK);
+    const char *tmpdir = getenv("TMPDIR");
+    std::string temporary = tmpdir && *tmpdir ? tmpdir : "/tmp";
+    temporary += "/purc-timezone-XXXXXX";
+    char *directory = mkdtemp(&temporary[0]);
+    ASSERT_NE(directory, nullptr);
+    std::string destination = std::string(directory) + "/localtime";
+    EXPECT_EQ(symlink("original-timezone", destination.c_str()), 0);
+    EXPECT_EQ(pcdvobjs_replace_timezone_link(PURC_SYS_TZ_DIR "UTC",
+                (std::string(directory) + "/missing/localtime").c_str()), -1);
+    char target[PATH_MAX + 1] = {};
+    ssize_t n = readlink(destination.c_str(), target, PATH_MAX);
+    EXPECT_GT(n, 0);
+    EXPECT_STREQ(target, "original-timezone");
+    EXPECT_EQ(pcdvobjs_replace_timezone_link(PURC_SYS_TZ_DIR "UTC", destination.c_str()), 0);
+    memset(target, 0, sizeof(target));
+    EXPECT_GT(readlink(destination.c_str(), target, PATH_MAX), 0);
+    EXPECT_STREQ(target, PURC_SYS_TZ_DIR "UTC");
+    const char *old_tz = getenv("TZ");
+    bool had_tz = old_tz != NULL;
+    std::string saved_tz = old_tz ? old_tz : "";
+    EXPECT_EQ(setenv("TZ", "UTC0", 1), 0);
+    EXPECT_EQ(pcdvobjs_commit_timezone(":UTC", PURC_SYS_TZ_DIR "UTC",
+                (std::string(directory) + "/missing/localtime").c_str()), -1);
+    EXPECT_EQ(errno, ENOENT);
+    EXPECT_STREQ(getenv("TZ"), "UTC0");
+    EXPECT_EQ(pcdvobjs_timezone_error(ENOMEM), PURC_ERROR_OUT_OF_MEMORY);
+    EXPECT_EQ(pcdvobjs_timezone_error(EINVAL), PURC_ERROR_INVALID_VALUE);
+    EXPECT_EQ(pcdvobjs_timezone_error(EACCES), PURC_ERROR_ACCESS_DENIED);
+    EXPECT_EQ(pcdvobjs_timezone_error(EPERM), PURC_ERROR_ACCESS_DENIED);
+    EXPECT_EQ(pcdvobjs_timezone_error(ENOENT), PURC_ERROR_BAD_SYSTEM_CALL);
+    // Exercise a permission failure only against this private directory.
+    if (geteuid() != 0) {
+        EXPECT_EQ(chmod(directory, 0500), 0);
+        EXPECT_EQ(pcdvobjs_commit_timezone(":UTC", PURC_SYS_TZ_DIR "UTC",
+                    destination.c_str()), -1);
+        EXPECT_EQ(pcdvobjs_timezone_error(errno), PURC_ERROR_ACCESS_DENIED);
+        EXPECT_STREQ(getenv("TZ"), "UTC0");
+        EXPECT_EQ(chmod(directory, 0700), 0);
+    }
+    EXPECT_EQ(unsetenv("TZ"), 0);
+    EXPECT_EQ(pcdvobjs_commit_timezone(":UTC", PURC_SYS_TZ_DIR "UTC",
+                (std::string(directory) + "/missing/localtime").c_str()), -1);
+    EXPECT_EQ(getenv("TZ"), nullptr);
+    EXPECT_EQ(pcdvobjs_commit_timezone(":UTC", PURC_SYS_TZ_DIR "UTC",
+                destination.c_str()), 0);
+    EXPECT_STREQ(getenv("TZ"), ":UTC");
+    memset(target, 0, sizeof(target));
+    EXPECT_GT(readlink(destination.c_str(), target, PATH_MAX), 0);
+    EXPECT_STREQ(target, PURC_SYS_TZ_DIR "UTC");
+    if (had_tz)
+        EXPECT_EQ(setenv("TZ", saved_tz.c_str(), 1), 0);
+    else
+        EXPECT_EQ(unsetenv("TZ"), 0);
+    tzset();
+    EXPECT_EQ(unlink(destination.c_str()), 0);
+    // A directory cannot be replaced by a symlink: it must remain intact.
+    EXPECT_EQ(mkdir(destination.c_str(), 0700), 0);
+    EXPECT_EQ(pcdvobjs_replace_timezone_link(PURC_SYS_TZ_DIR "UTC", destination.c_str()), -1);
+    struct stat st = {};
+    EXPECT_EQ(stat(destination.c_str(), &st), 0);
+    EXPECT_TRUE(S_ISDIR(st.st_mode));
+    EXPECT_EQ(rmdir(destination.c_str()), 0);
+    // This also checks that staging directories were removed on both paths.
+    EXPECT_EQ(rmdir(directory), 0);
     purc_cleanup();
 }
 
