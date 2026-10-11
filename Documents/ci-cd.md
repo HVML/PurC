@@ -22,6 +22,22 @@
 
 构建与测试使用固定摘要的 `purc-buildenv` Docker 镜像（`sha256:37e218c03db5aed5be0848203fd20e591f1a95f0e73aa1aebaf5cf3ac5b506e0`），包含 CMake 和编译依赖。构建作业通过 DESTDIR 将安装结果暂存到工作区 `.ci-install`，连同构建测试运行文件打包为 `purc-test-runtime.tar.gz`（排除 CMakeFiles 和对象文件），由 artifacts 传给测试作业。测试在独立容器中恢复 `/usr/local` 安装树并运行 ldconfig；不使用 sudo，不依赖宿主机安装或两个作业共享文件系统。此安装只服务本次容器测试，不向下游 xGUI 发布 SDK。测试脚本在未发现测试或查找失败时返回非零，详见 [开发与验证指南](development-and-validation.md)。
 
+## 容器构建参数
+
+参数的版本化来源是根目录 `.gitlab-ci.yml` 的 `variables` 和 `build:purc.script`，不是 Runner 宿主机配置或镜像内的默认 CMake 缓存。配置命令每次显式传入以下参数，恢复迁移前成功的 Docker 构建选项：
+
+| 参数 | 值 | 用途 |
+| --- | --- | --- |
+| `PORT` | `Linux` | Linux 平台 |
+| `CMAKE_BUILD_TYPE` | `RelWithDebInfo` | 优化构建并保留调试信息 |
+| `ENABLE_API_TESTS` | `ON` | 编译 API 测试 |
+| `ENABLE_DNSSD` | `OFF` | 镜像中的 Avahi 兼容接口不支持所需共享连接标志 |
+| `ENABLE_EXTDVOBJ_MATH` / `FS` / `PY` / `SQLITE` | 均为 `ON` | 明确构建四类外部动态对象 |
+| `CMAKE_INSTALL_PREFIX` | `/usr/local` | 容器安装前缀，构建时通过 DESTDIR 暂存 |
+| `BUILD_PARALLEL` | `2` | 编译并发数，恢复原成功脚本的限制 |
+
+镜像及系统依赖定义在公共工程 `hvml/hvml-ci-infra` 的 `images/purc-buildenv/Dockerfile`。实际 CMake 结果保存在容器工作目录的 `build-ci/CMakeCache.txt`，并随构建作业制品保留 3 天（编译失败也收集）。配置后核验测试、DNS-SD 和四个外部对象开关，防止旧缓存或选项失效改变验证范围。这些参数恢复不等于 SDK 发布流程已恢复。
+
 ## Foundry 运行配置
 
 - `AF_ENABLE_AI_REVIEW=true` 已配置在上游项目 `hvml/purc`（项目 163），以便 MR 事件运行公共审核门禁。

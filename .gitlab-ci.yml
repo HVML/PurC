@@ -28,6 +28,7 @@ stages:
 variables:
   BUILD_DIR: build-ci
   CMAKE_BUILD_TYPE: RelWithDebInfo
+  BUILD_PARALLEL: "2"
   PORT: Linux
   # Only the AI Foundry review jobs need the internal toolkit submodule;
   # the public template overrides this to `normal` at job scope.
@@ -44,14 +45,32 @@ build:purc:
       when: never
     - when: on_success
   script:
-    - cmake -S . -B "${BUILD_DIR}" -DPORT="${PORT}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" -DENABLE_API_TESTS=ON -DCMAKE_INSTALL_PREFIX=/usr/local
-    - cmake --build "${BUILD_DIR}" -- -j"$(nproc)"
+    - >-
+      cmake -S . -B "${BUILD_DIR}"
+      -DPORT="${PORT}"
+      -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+      -DENABLE_API_TESTS=ON
+      -DENABLE_DNSSD=OFF
+      -DENABLE_EXTDVOBJ_MATH=ON
+      -DENABLE_EXTDVOBJ_FS=ON
+      -DENABLE_EXTDVOBJ_PY=ON
+      -DENABLE_EXTDVOBJ_SQLITE=ON
+      -DCMAKE_INSTALL_PREFIX=/usr/local
+    - |
+      grep -qx 'ENABLE_API_TESTS:BOOL=ON' "${BUILD_DIR}/CMakeCache.txt"
+      grep -qx 'ENABLE_DNSSD:BOOL=OFF' "${BUILD_DIR}/CMakeCache.txt"
+      for feature in MATH FS PY SQLITE; do
+        grep -qx "ENABLE_EXTDVOBJ_${feature}:BOOL=ON" "${BUILD_DIR}/CMakeCache.txt" || exit 1
+      done
+    - cmake --build "${BUILD_DIR}" --parallel "${BUILD_PARALLEL}"
     - DESTDIR="$CI_PROJECT_DIR/.ci-install" cmake --install "${BUILD_DIR}"
     - tar --exclude='CMakeFiles' --exclude='*.o' -czf purc-test-runtime.tar.gz "${BUILD_DIR}" .ci-install
   artifacts:
+    when: always
     expire_in: 3 days
     paths:
       - purc-test-runtime.tar.gz
+      - ${BUILD_DIR}/CMakeCache.txt
 
 test:purc:
   image: *purc_build_image
