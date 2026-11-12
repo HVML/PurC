@@ -132,7 +132,7 @@ set(PurC_LIBRARY_TYPE SHARED)
 
 set(HVML_PLATFORM_VERSION 0)
 
-set(PURC_API_VERSION 0.9)
+set(PURC_API_VERSION 1.0)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE True)
 
@@ -141,7 +141,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE True)
 #------------------------------------------------------------------------------
 include(PurCCommon)
 
-SET_PROJECT_VERSION(0 9 30)
+SET_PROJECT_VERSION(1 0 0)
 
 add_subdirectory(Source)
 

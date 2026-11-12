@@ -1,12 +1,12 @@
 # PurC 项目上下文
 
-核对日期：2026-09-12。本文提供当前代码导航与工程边界，不表示功能已经在本机或 CI 验收。工作约定见 [AGENTS.md](AGENTS.md)。
+核对日期：2026-11-12。本文提供当前代码导航与工程边界，不表示功能已经在本机或 CI 验收。工作约定见 [AGENTS.md](AGENTS.md)。
 
 ## 定位与构建
 
 PurC 是 C/C++ 实现的 HVML 解释器，同时提供可嵌入的 C 库与命令行程序；界面渲染通过独立渲染器协作完成。使用说明与样例见 [中文 README](README-zh.md) 和 [英文 README](README.md)。
 
-根 [CMakeLists.txt](CMakeLists.txt) 当前声明项目版本 0.9.30、API 版本 0.9，最低 CMake 3.15；必须选择 `PORT`。公共配置使用 C99、C++17，C 代码还使用部分 C11 能力，参见 [编码约定](Documents/CODING_CONVENTION.md)。Linux、Darwin 的具体依赖以 `Source/cmake/OptionsLinux.cmake`、`OptionsDarwin.cmake` 为准；存在 Windows 选项不代表原生 Windows 已验证。
+根 [CMakeLists.txt](CMakeLists.txt) 当前声明项目版本 1.0.0、API 版本 1.0，最低 CMake 3.15；必须选择 `PORT`。公共配置使用 C99、C++17，C 代码还使用部分 C11 能力，参见 [编码约定](Documents/CODING_CONVENTION.md)。Linux、Darwin 的具体依赖以 `Source/cmake/OptionsLinux.cmake`、`OptionsDarwin.cmake` 为准；存在 Windows 选项不代表原生 Windows 已验证。
 
 ## 系统地图
 
@@ -52,3 +52,9 @@ GitLab CI 使用固定 SHA 的 HVML AI Foundry 模板审核 MR；MR 构建和测
 ## 仓库协作路径
 
 `origin` 为 fork `lionel/purc`，`upstream` 为原始项目 `hvml/purc`。任务提交进入 fork 源分支，MR 目标固定为 upstream/master；AI 审查运行在原始项目的 MR 流水线中。工作区未提交文件不会参与远程审核，须先形成远程提交。
+
+## PurC 1.0.0 MR !25 审核边界
+
+以下仅适用于尚未关闭或合并的 MR !25，不是项目长期工程规范；该 MR 结束后本节失效，不适用于后续 MR 或日常开发。
+
+本轮只审核 1.0.0 发布涉及的源代码、公共头文件及核心文档，重点是版本/API/ABI、相关调用方和发布说明的一致性。审核引发的修改不得改变对外接口函数的签名、ABI 或可观察行为（包括公开版本宏与内联函数的返回值）；需要改变这些契约的意见只记录风险，留待单独的兼容性决策。编译、安装、运行脚本及构建配置不在本轮审核或修改范围内，包括 CMake 文件、`Source/Tools/debian/**`、跨平台安装和字体安装脚本；不通过非变更行意见或文档中的构建、安装、运行步骤重新提出这些问题。已有超出本轮范围的意见应记录范围结论，不改写原始报告或调整问题级别。

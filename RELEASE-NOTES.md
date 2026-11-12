@@ -2,7 +2,7 @@
 
 ```mermaid
 gantt
-    title PurC Release Plan
+    title PurC Dated Release History
     dateFormat  YYYY-MM-DD
     section Mainline Release
 
@@ -26,10 +26,42 @@ gantt
     ver-0.9.24          :a18, 2025-04-30, 2025-06-30
     ver-0.9.26          :a19, 2025-06-30, 2025-08-31
     ver-0.9.30          :a20, 2025-08-31, 2026-01-31
-    ver-1.0.0           :v1, 2026-02-01, 2026-02-28
 ```
 
-# Release Notes
+## Version 1.0.0 (in preparation)
+
+This section describes changes since 0.9.30. The release date and final
+validation results will be added when the release is published. The history
+above lists dated releases; no target date has been set for 1.0.0.
+
+### What's new in version 1.0.0
+
+* ENHANCEMENTS:
+   - Extend CSSEng parsing and computed styles for CSS custom properties,
+     `calc()`, gradients, grid, and additional CSS properties.
+* ADJUSTMENTS:
+   - Change the PurC API version from 0.9 to 1.0. External dynamic objects
+     are installed and searched for under `purc-1.0` instead of `purc-0.9`.
+   - Advance the PurC, RemoteFetcher, and DOMRuler shared-library major
+     version to 1. CSSEng also uses major version 1; its 0.9.30 release used
+     major version 0, and the filter API changed incompatibly since then.
+   - Replace the scheduler's idle sleep with a runloop timeout callback.
+* BUGFIXES:
+   - Fix HVML and eJSON parsing of several attribute values and expressions.
+   - Fix renderer property handling for non-string values and improve
+     timezone error handling and environment restoration.
+* COMPATIBILITY:
+   - CSSEng's filter API uses an ordered structured list instead of the old
+     `css_computed_filter()` interface. Binaries linked to the 0.9.30
+     `libcsseng.so.0`/`libCSSEng.0.dylib` cannot use the 1.0.0 major-version-1
+     library without rebuilding; see [the migration guide](Documents/css-filter-api-migration.md).
+   - Rebuild applications and external dynamic objects against the 1.0.0
+     headers and libraries before deploying this release.
+* KNOWN LIMITATIONS:
+   - The native Windows port remains pending. Foil does not support all CSS
+     properties and layouts available in graphical renderers.
+   - The mechanism for generating and handling uncatchable errors, including
+     full support for the `<error>` element, remains incomplete.
 
 ## Version 0.9.30
 
@@ -738,4 +770,3 @@ For bugs, incompatibilities, and issues, please report to <https://github.com/HV
 
 [HVML Specifiction V1.0]: https://github.com/HVML/hvml-docs/blob/master/zh/hvml-spec-v1.0-zh.md
 [HVML Predefined Variables V1.0]: https://github.com/HVML/hvml-docs/blob/master/zh/hvml-spec-predefined-variables-v1.0-zh.md
-
