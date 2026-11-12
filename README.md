@@ -45,7 +45,7 @@ You can use PurC to run an HVML program or an HVML app by using the command line
 
 We release the PurC library under LGPLv3, so it is free for commercial use if you follow the conditions and terms of LGPLv3.
 
-This is version 0.9.30 of PurC.
+This source tree targets PurC 1.0.0.
 
 By now, PurC provides support for Linux and macOS.
 The support for Windows is on the way.
@@ -296,7 +296,7 @@ You can run `purc` with the option `-v` for a verbose message:
 
 ```console
 $ purc -v error.hvml
-purc 0.9.30
+purc 1.0.0
 Copyright (C) 2022 ~ 2025 FMSoft Technologies.
 License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
 This is free software: you are free to change and redistribute it.
@@ -335,7 +335,7 @@ Run `purc` to execute this HVML program with `-v` option, it will report the exe
 
 ```console
 $ purc -v exception.hvml
-purc 0.9.30
+purc 1.0.0
 Copyright (C) 2022 ~ 2025 FMSoft Technologies.
 License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
 This is free software: you are free to change and redistribute it.
@@ -495,7 +495,7 @@ $ purc -v hvml/fibonacci-html-temp.hvml
 The command will give you the following output:
 
 ```
-purc 0.9.30
+purc 1.0.0
 Copyright (C) 2022 ~ 2025 FMSoft Technologies.
 License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
 This is free software: you are free to change and redistribute it.
@@ -579,9 +579,7 @@ You can also try other samples which illustrate the features of the Foil rendere
 - `hvml/foil-progress.hvml`
 - `hvml/foil-meter.hvml`
 
-Note that in the current version (0.9.30), Foil is not fully functional.
-Shortly, Foil will provide support for most properties of CSS 2.2 and some properties of CSS Level 3,
-   so that you can get a similar experience to a web browser.
+Foil does not yet support all CSS properties and layouts shown by graphical renderers.
 
 You can also direct `purc` to connect to a graphics renderer, for example, `xGUI Pro`.
 It is an advanced HVML renderer based on WebKit.
@@ -676,7 +674,7 @@ You can see the all options supported by `purc` when you run `purc` with `--help
 
 ```bash
 $ purc --help
-purc (0.9.30) - a standalone HVML interpreter/debugger based on PurC.
+purc (1.0.0) - a standalone HVML interpreter/debugger based on PurC.
 Copyright (C) 2022 ~ 2025 FMSoft Technologies.
 License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
 This is free software: you are free to change and redistribute it.
@@ -917,15 +915,15 @@ There are many ways to contribute to PurC:
 ### Current Status
 
 This project was launched in June. 2021, and we opened this repo in July 2022.
-This is version 0.9.30 of PurC.
+This source tree targets PurC 1.0.0.
 
 The main purpose of PurC is to provide a library for you to write your own HVML interpreter.
-The current version implements all features defined by [HVML Specification V1.0],
-      and also implements all predefined dynamic variables and their interfaces defined by [HVML Predefined Variables V1.0].
+The current version implements [HVML Specification V1.0] with the known limitations
+listed in the [1.0.0 release notes](RELEASE-NOTES.md), and also implements the
+predefined dynamic variables and their interfaces defined by [HVML Predefined Variables V1.0].
 
-After version 0.9.26, we will frozen the features of PurC. Before version 1.0,
-      we would only fix bugs or some important issues.
-We plan to release PurC version 1.0 in Feb. 2026.
+[The 1.0.0 release notes](RELEASE-NOTES.md) describe changes since 0.9.30 and list the
+compatibility considerations for this release.
 
 Except for the HVML interpreter, PurC also provides many fundamental features for general C programs:
 
@@ -1189,4 +1187,3 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 [HVML Specification V1.0]: https://github.com/HVML/hvml-docs/blob/master/zh/hvml-spec-v1.0-zh.md
 [HVML Predefined Variables V1.0]: https://github.com/HVML/hvml-docs/blob/master/zh/hvml-spec-predefined-variables-v1.0-zh.md
-

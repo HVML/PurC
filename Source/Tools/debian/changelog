@@ -1,3 +1,10 @@
+hvml-purc (1.0.0-1) UNRELEASED; urgency=medium
+
+  * Prepare the PurC 1.0.0 release.
+  * Update the external dynamic object installation path for API version 1.0.
+
+ -- lionel <lionel@minigui.org>  Thu, 12 Nov 2026 10:27:39 +0800
+
 hvml-purc (0.8.1-1) unstable; urgency=medium
 
   * initial release
