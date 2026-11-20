@@ -1,6 +1,6 @@
 # PurC CI/CD 指南
 
-核对日期：2026-10-10。事实来源为根目录 `.gitlab-ci.yml`、公共 AI Foundry 固定提交 `1562d6e470665622b101764c2ca2ab9217913302` 的模板及 GitLab API 读回结果。此处描述配置与权限，不代替某个提交的流水线结果。
+核对日期：2026-11-20。事实来源为根目录 `.gitlab-ci.yml`、公共 AI Foundry 固定提交 `a92a6da370f5445871f41b039195bea11b01a699` 的模板及 GitLab API 读回结果。此处描述配置与权限，不代替某个提交的流水线结果。
 
 ## 流水线行为
 
@@ -10,7 +10,7 @@
 | 默认构建 Runner | `hvml-build-test` |
 | AI Review Runner | `ai-review-host`，模板默认值；由在线 Group shell Runner 提供 |
 | 阶段 | `ai-review` → `ai-review-gate` → `check` |
-| AI Review | 通过固定 SHA `1562d6e470665622b101764c2ca2ab9217913302` 引入 `hvml/ai-foundry` 的模板，由 `AF_ENABLE_AI_REVIEW=true` 启用 |
+| AI Review | 通过固定 SHA `a92a6da370f5445871f41b039195bea11b01a699` 引入 `hvml/ai-foundry` 的模板，由 `AF_ENABLE_AI_REVIEW=true` 启用 |
 | MR 构建与测试 | 跳过；MR 流水线执行模型审核和发布／门禁 |
 | 普通 push 构建 | 原始项目 163 无开放 MR 时运行 `build-test:purc`，同一容器内构建、测试，成功后打包 SDK |
 | 构建目录 | `build-ci-$CI_JOB_ID`、`PORT=Linux`、`RelWithDebInfo` |
@@ -74,4 +74,6 @@
 
 审核由目标项目的 `merge_request_event` 自动启动。使用 GitLab API 按目标项目、MR IID 和精确 head SHA 读取流水线；优先复用该 SHA 已存在的流水线，不为同一 SHA 重试模型审核。检查 `ai-review-model` 与 `ai-review-publish` 作业、完整报告及 `.ci-reports/ai-review/` 制品；只有 MR 事件确实未创建流水线时，才可通过 API 创建 MR 流水线。禁止手动创建 build/test 流水线。MR 流水线按本文件的阶段规则跳过 PurC build/test；审核门禁通过不等于 C/C++ 已构建或测试。
 
-版本名 `ver1.0.1` 来自公共上游的 Git 标签，而非 `VERSION` 文件。可用 `git -C tools/ai-foundry rev-parse 'ver1.0.1^{commit}'` 核对其提交为 `1562d6e470665622b101764c2ca2ab9217913302`；CI include 与子模块 gitlink 始终按此完整 SHA 校验。
+版本名 `ver1.0.11` 来自公共上游的 Git 标签，而非 `VERSION` 文件。可用 `git -C tools/ai-foundry rev-parse 'ver1.0.11^{commit}'` 核对其提交为 `a92a6da370f5445871f41b039195bea11b01a699`；CI include 与子模块 gitlink 始终按此完整 SHA 校验。
+
+当前固定版本的模型执行超时为 `CC_REVIEW_TIMEOUT_SECONDS=3600`（60 分钟），审核作业总超时为 70 分钟，预留清理及制品上传时间；并非取消超时限制。两项默认值由公共模板维护。

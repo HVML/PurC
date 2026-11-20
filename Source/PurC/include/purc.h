@@ -836,6 +836,9 @@ typedef int (*purc_cond_handler)(purc_cond_k event, void *arg, void *data);
  * Returns: The pointer to the current condition handler;
  *      %PURC_INVPTR for error.
  *
+ * On error, sets %PURC_ERROR_NO_INSTANCE if there is no current instance,
+ * or %PURC_ERROR_NOT_SUPPORTED if the instance has no interpreter.
+ *
  * Since 0.2.0
  */
 PCA_EXPORT purc_cond_handler
@@ -851,6 +854,9 @@ purc_get_cond_handler(void);
  * the old condition handler.
  *
  * Returns: The pointer to the old condition handler; %PURC_INVPTR for error.
+ *
+ * On error, sets %PURC_ERROR_NO_INSTANCE if there is no current instance,
+ * or %PURC_ERROR_NOT_SUPPORTED if the instance has no interpreter.
  *
  * Since 0.2.0
  */

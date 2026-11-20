@@ -1,6 +1,6 @@
 include:
   - project: hvml/ai-foundry
-    ref: 1562d6e470665622b101764c2ca2ab9217913302
+    ref: a92a6da370f5445871f41b039195bea11b01a699
     file: /gitlab/templates/ai-review.yml
 
 workflow:
