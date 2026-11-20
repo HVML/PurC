@@ -229,6 +229,8 @@ PURC_EXECUTABLE(test_attach_rdr)
 
 set(test_attach_rdr_SOURCES
     test_attach_rdr.cpp
+    test_renderer_write_end.cpp
+    test_cond_handler.cpp
 )
 
 set(test_attach_rdr_LIBRARIES

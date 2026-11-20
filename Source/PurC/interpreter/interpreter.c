@@ -2130,7 +2130,7 @@ purc_cond_handler
 purc_get_cond_handler(void)
 {
     struct pcinst *inst = pcinst_current();
-    if (inst) {
+    if (inst == NULL) {
         purc_set_error(PURC_ERROR_NO_INSTANCE);
         return (purc_cond_handler)PURC_INVPTR;
     }
@@ -2148,7 +2148,7 @@ purc_cond_handler
 purc_set_cond_handler(purc_cond_handler handler)
 {
     struct pcinst *inst = pcinst_current();
-    if (inst) {
+    if (inst == NULL) {
         purc_set_error(PURC_ERROR_NO_INSTANCE);
         return (purc_cond_handler)PURC_INVPTR;
     }

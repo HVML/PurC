@@ -42,6 +42,8 @@
 #include "private/sorted-array.h"
 #include "private/avl.h"
 
+#define PCINTR_RDR_WRITE_CHUNK_SIZE (1024 * 10)
+
 #define PCINTR_MOVE_BUFFER_SIZE 64
 #define CRTN_TOKEN_LEN          15
 

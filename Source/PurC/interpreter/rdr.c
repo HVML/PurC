@@ -56,7 +56,6 @@
 #define BUFF_MAX                1024 * 1024 * 4
 #define LEN_BUFF_LONGLONGINT    128
 
-#define DEF_LEN_ONE_WRITE       1024 * 10
 
 #define RDR_KEY_METHOD          "method"
 #define RDR_KEY_ARG             "arg"
@@ -111,16 +110,16 @@ object_set(purc_variant_t object, const char *key, const char *value)
     }
 
     purc_variant_t v = purc_variant_make_string_static(value, false);
-    if (k == PURC_VARIANT_INVALID) {
+    if (v == PURC_VARIANT_INVALID) {
         purc_variant_unref(k);
         purc_set_error(PURC_ERROR_OUT_OF_MEMORY);
         return false;
     }
 
-    purc_variant_object_set(object, k, v);
+    bool ok = purc_variant_object_set(object, k, v);
     purc_variant_unref(k);
     purc_variant_unref(v);
-    return true;
+    return ok;
 }
 
 pcrdr_msg *pcintr_rdr_send_request_and_wait_response_ex(struct pcrdr_conn *conn,
@@ -515,11 +514,15 @@ rdr_page_control_load_large_page(struct pcrdr_conn *conn,
     // writeBegin
     const char *start = doc_content;
     const char *end;
-    pcutils_string_check_utf8_len(start, DEF_LEN_ONE_WRITE, NULL, &end);
+    pcutils_string_check_utf8_len(start, PCINTR_RDR_WRITE_CHUNK_SIZE, NULL, &end);
     if (end > start) {
         len_to_write = end - start;
 
         data = purc_variant_make_string_static(start, false);
+        if (data == PURC_VARIANT_INVALID) {
+            purc_set_error(PURC_ERROR_OUT_OF_MEMORY);
+            goto failed;
+        }
         len_wrotten = len_to_write;
     }
     else {
@@ -555,10 +558,15 @@ rdr_page_control_load_large_page(struct pcrdr_conn *conn,
 
 writting:
     len_to_write = 0;
-    if (len_wrotten + DEF_LEN_ONE_WRITE > len_content) {
+    /* An exact final chunk must close the renderer document too. */
+    if (len_content - len_wrotten <= PCINTR_RDR_WRITE_CHUNK_SIZE) {
         // writeEnd
         data = purc_variant_make_string_static(doc_content + len_wrotten,
                 false);
+        if (data == PURC_VARIANT_INVALID) {
+            purc_set_error(PURC_ERROR_OUT_OF_MEMORY);
+            goto failed;
+        }
         /* writeEnd */
         response_msg = pcintr_rdr_send_request_and_wait_response_ex(
                 conn, target, target_value, PCRDR_OPERATION_WRITEEND, NULL,
@@ -580,11 +588,15 @@ writting:
     else {
         // writeMore
         start = doc_content + len_wrotten;
-        pcutils_string_check_utf8_len(start, DEF_LEN_ONE_WRITE, NULL, &end);
+        pcutils_string_check_utf8_len(start, PCINTR_RDR_WRITE_CHUNK_SIZE, NULL, &end);
         if (end > start) {
             len_to_write = end - start;
             len_wrotten += len_to_write;
             data = purc_variant_make_string_static(start, false);
+            if (data == PURC_VARIANT_INVALID) {
+                purc_set_error(PURC_ERROR_OUT_OF_MEMORY);
+                goto failed;
+            }
         }
         else {
             PC_WARN("no valid character for rdr\n");
@@ -605,10 +617,6 @@ writting:
         if (response_msg->retCode != PCRDR_SC_OK) {
             PC_ERROR("failed to write content to rdr\n");
             goto failed;
-        }
-
-        if (len_wrotten == len_content) {
-            goto done;
         }
 
         pcrdr_release_message(response_msg);
@@ -846,7 +854,7 @@ pcintr_rdr_page_control_load(struct pcinst *inst, pcrdr_conn *conn,
 
         PC_NONE("rdr page control load, tickcount is %ld to rdr sz_content=%ld\n",
                 pcintr_tick_count(), sz_content);
-        if (sz_content > DEF_LEN_ONE_WRITE) {
+        if (sz_content > PCINTR_RDR_WRITE_CHUNK_SIZE) {
             response_msg = rdr_page_control_load_large_page(conn,
                     cor, target, target_value, elem,
                     data_type, p, sz_content);
@@ -938,6 +946,10 @@ pcintr_rdr_page_control_register(struct pcinst *inst, pcrdr_conn *conn,
         int errors = 0;
         data_type = PCRDR_MSG_DATA_TYPE_JSON;
         data = purc_variant_make_object_0();
+        if (data == PURC_VARIANT_INVALID) {
+            purc_set_error(PURC_ERROR_OUT_OF_MEMORY);
+            goto failed;
+        }
         if (cor->transition_style) {
             if (!object_set(data, TRANSITION_STYLE_KEY,
                         cor->transition_style)) {
