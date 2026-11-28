@@ -38,4 +38,6 @@ endif ()
 
 # Provide a `csspropgen` target so add_dependencies(CSSEng csspropgen) keeps
 # working; the real binary is already produced above at configure time.
-add_custom_target(csspropgen DEPENDS "${CSSPROPGEN_BIN}")
+# Do not list the binary in DEPENDS: with the Ninja generator the file shares
+# its name with this target, which makes CMake create a self-dependency cycle.
+add_custom_target(csspropgen)
