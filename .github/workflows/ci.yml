@@ -37,7 +37,7 @@ jobs:
           clang --version | head -n 1
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: false
           fetch-depth: 0
@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload artifacts
         if: ${{ steps.gate.outputs.release == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: purc-packages
           path: dist/*
@@ -152,7 +152,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: ${{ steps.gate.outputs.release == 'true' }}
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           files: |
