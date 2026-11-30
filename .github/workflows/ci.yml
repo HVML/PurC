@@ -1,0 +1,163 @@
+name: CI and Release
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'ver-[0-9]*'
+      - 'v[0-9]*'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag, e.g. ver-1.2.3 (package version is derived from it)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-test-release:
+    name: Build, test and optionally release (ubuntu-latest, clang + Ninja)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show runner environment
+        run: |
+          echo "=== OS ==="
+          cat /etc/os-release
+          echo "=== Toolchain ==="
+          cmake --version | head -n 1
+          ninja --version
+          clang --version | head -n 1
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install build and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build clang bison flex python3 python3-dev gperf bc rpm \
+            zlib1g-dev libglib2.0-dev libncurses-dev libsqlite3-dev \
+            libsoup-3.0-dev libgcrypt20-dev libgpg-error-dev libicu-dev \
+            libunistring-dev libssl-dev libpng-dev libxml2-dev \
+            libavahi-client-dev
+
+      - name: Decide whether to publish
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] || [[ "$REF" == refs/tags/* ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve package version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          raw="${INPUT_VERSION:-$REF_NAME}"
+          if [ "${{ steps.gate.outputs.release }}" = "true" ]; then
+            case "$raw" in
+              ver-[0-9]*|v[0-9]*) ;;
+              *) echo "::error::invalid release tag '$raw'; expected ver-<version> or v<version>" >&2; exit 1 ;;
+            esac
+          fi
+          version="${raw#ver-}"
+          version="${version#v}"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$raw" >> "$GITHUB_OUTPUT"
+          echo "Package version: $version / release tag: $raw"
+
+      - name: Configure
+        env:
+          PKG_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          cmake -DCMAKE_BUILD_TYPE=None \
+              -DPORT=Linux \
+              -DENABLE_CHINESE_NAMES=ON \
+              -DENABLE_API_TESTS=ON \
+              -DCMAKE_INSTALL_PREFIX=/usr \
+              -DCMAKE_INSTALL_LIBDIR=lib \
+              -DCMAKE_INSTALL_LIBEXECDIR=lib \
+              -DCMAKE_CXX_COMPILER=clang++ \
+              -DCMAKE_C_COMPILER=clang \
+              -Wno-dev \
+              -DCPACK_PACKAGE_VERSION="$PKG_VERSION" \
+              -B build \
+              -G Ninja
+
+      - name: Build
+        run: ninja -C build
+
+      - name: Test
+        run: |
+          cd build
+          SHOW_STDERR=1 ./run_all_tests.sh
+
+      - name: Stage installed tree for packaging
+        if: ${{ steps.gate.outputs.release == 'true' }}
+        env:
+          DESTDIR_STAGE: ${{ github.workspace }}/stage
+        run: |
+          rm -rf "$DESTDIR_STAGE"
+          DESTDIR="$DESTDIR_STAGE" ninja -C build install
+
+      - name: Package (TGZ / DEB / RPM)
+        if: ${{ steps.gate.outputs.release == 'true' }}
+        env:
+          PKG_VERSION: ${{ steps.version.outputs.value }}
+          STAGE: ${{ github.workspace }}/stage
+        run: |
+          mkdir -p dist
+          tar -czf "dist/purc-${PKG_VERSION}-linux-x86_64.tar.gz" \
+              -C "$STAGE" usr
+          cpack --config build/CPackConfig.cmake -G DEB -B dist \
+              -D "CPACK_PACKAGE_CONTACT=PurC maintainers <vincent@minigui.org>" \
+              -D "CPACK_DEBIAN_PACKAGE_MAINTAINER=PurC maintainers <vincent@minigui.org>"
+          cpack --config build/CPackConfig.cmake -G RPM -B dist \
+              -D "CPACK_PACKAGE_CONTACT=PurC maintainers <vincent@minigui.org>" \
+              -D "CPACK_RPM_PACKAGE_LICENSE=LGPL-3.0-only"
+          ls -lh dist
+
+      - name: Generate checksums
+        if: ${{ steps.gate.outputs.release == 'true' }}
+        run: |
+          cd dist
+          sha256sum ./* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload artifacts
+        if: ${{ steps.gate.outputs.release == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: purc-packages
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: ${{ steps.gate.outputs.release == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          files: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS
+          generate_release_notes: true
